@@ -1,0 +1,23 @@
+# built files
+build/
+dist/
+bin/
+obj/
+
+# signing keys: made by the first build, kept on this computer only
+signing/
+*.p12
+*.keychain-db
+
+# settings and pairing secrets
+config.json
+wireless.json
+tls/
+
+# the system's and the editors' own files
+.DS_Store
+xcuserdata/
+*.user
+.vs/
+.vscode/
+.idea/

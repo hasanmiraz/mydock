@@ -1,0 +1,110 @@
+# MyDock
+
+Your Android phone (USB or Wi‑Fi) or iPhone (Wi‑Fi) as a panel for your Mac or Windows PC: **Shortcuts**, **Running apps**,
+**Clipboard** and **Media**, plus up to 12 pages of your own. Everything is set up on the computer, in **Customise** (Mac: the
+menu bar icon; Windows: the tray icon), including the accent colour.
+
+| | State |
+|---|---|
+| Mac app | works |
+| Android app | works with the Mac over USB and Wi‑Fi; pairing by QR code not tried on a real phone yet |
+| iPhone app | works in the Simulator, not tried on a real iPhone yet |
+| Windows app | builds, not tried on a real PC yet: see `windows/TESTING.md` |
+
+## Wi‑Fi
+
+Customise → Wi‑Fi: set a password, turn on “Allow phones over Wi‑Fi”, Save. On the phone, tap “Connect over Wi‑Fi”,
+check the Mac code matches, type the password. After that the phone uses the cable when it is plugged in and Wi‑Fi otherwise.
+
+- Encrypted (TLS on port 8791, found with Bonjour `_mydock._tcp`). The Mac's certificate is made on the Mac and kept in
+  `tls/`; each phone pins it, and learns it over the cable when it can.
+- 3 wrong passwords lock pairing for 30 minutes (kept across restarts). Paired phones keep working.
+- Each phone gets its own key; Customise lists them and Remove cuts one off at once. Customise itself is never served over Wi‑Fi.
+
+## iPhone
+
+The iPhone app works over Wi‑Fi only (no cable). Turn on Wi‑Fi in Customise as above, open MyDock on the iPhone, allow
+“Local Network” when iOS asks, pick your Mac, check the code matches the one in Customise, and type the password.
+After that it connects by itself whenever it is open and the Mac is on the same Wi‑Fi. It does nothing in the background.
+
+**Or pair with the QR code, without typing the password:** on the Mac, Customise → Wi‑Fi → **Show QR code**. Then either
+tap **Scan QR code** in MyDock on the iPhone (it asks for the camera the first time, and uses it only for this), or point
+the iPhone's Camera app at the code and open the link: MyDock then shows the Mac's name and code and asks before it pairs.
+Each QR code works once, for 2 minutes; if it has run out, show a new one.
+
+```bash
+tools/build-ios.sh          # build/ios/MyDock.app for the Simulator
+tools/build-ios.sh run      # the same, then opens it in the newest iPhone Simulator
+```
+
+**On your own iPhone:** Apple only lets an app onto a phone if it is signed with your Apple ID.
+
+1. Xcode → Settings → Accounts → **+** → Apple ID, and sign in.
+2. Plug the iPhone in, trust the Mac, and turn on Developer Mode (iPhone Settings → Privacy & Security → Developer Mode).
+3. Open `ios/MyDock.xcodeproj`, select the MyDock target → Signing & Capabilities → Team: your name. If Xcode says the
+   bundle id is taken, change `com.mydock.ios` to something of your own.
+4. Choose your iPhone at the top of the window and press Run. The first time, the iPhone asks you to trust the developer:
+   Settings → General → VPN & Device Management.
+
+Or from Terminal: `TEAM=<your team id> tools/build-ios.sh device` (the team id is shown in Xcode's Accounts window).
+
+How long it keeps working depends on the account:
+
+- **Free Apple ID:** the app stops opening after **7 days**. Run it from Xcode again to renew it (your pairing is kept).
+- **Paid Apple Developer Program ($99 a year):** it lasts **a year**.
+
+## Windows
+
+The same panel for a Windows PC (Windows 10 1809 or later, Windows 11; Arm or x64): Shortcuts, Running apps, Clipboard and
+Media, set up from Customise. The phone apps are the same; a phone pairs with the PC as it does with a Mac.
+
+- **Install:** run `MyDock.exe` (`build/windows/arm64` for Arm PCs, `build/windows/x64` for the rest). It is not signed, so
+  SmartScreen warns the first time: More info → Run anyway. It copies itself to `%LOCALAPPDATA%\Programs\MyDock`, adds a
+  Start menu entry and starts at sign-in (tray menu to turn that off). No administrator rights; remove it in
+  Settings → Apps. On a new Windows 11 with Smart App Control on, unsigned apps are blocked until that is turned off.
+- **Tray icon** (notification area): click for Customise; right-click for the menu.
+- **Cable (Android):** needs Google's USB tool (adb). MyDock uses Android Studio's if it is there; otherwise the tray menu
+  offers to fetch it from Google (you agree to Google's terms). The phone also needs a Windows USB driver: most phones get
+  it from Windows Update; some (Xiaomi/Redmi among them) need the maker's or Google's USB driver. Turn on USB debugging on
+  the phone and accept the PC's key.
+- **Wi‑Fi:** as on the Mac. The first time Wi‑Fi is turned on, Windows Firewall asks whether MyDock may accept
+  connections: allow it on private networks.
+- Settings, paired phones, the certificate and the log are in `%LOCALAPPDATA%\MyDock`.
+- Not on Windows yet: the PC's notifications on the phone. What has been tested is in `windows/STATUS.md`, and the
+  steps to test it on a PC are in `windows/TESTING.md`.
+
+## Build
+
+```bash
+tools/build-mac.sh     # build/MyDock.app (also builds the phone app when its files change)
+tools/build-pkg.sh     # build/MyDock-<version>.pkg, carrying your current settings
+tools/build-windows.sh # build/windows/{arm64,x64}/MyDock.exe (needs the .NET 9 SDK)
+```
+
+`tools/build-apk.sh` builds only the phone app (`build/MyDock.apk`), with the Android SDK's own tools (no Gradle).
+
+The builds run on an Apple silicon Mac with Apple's command line tools (Xcode for the iPhone app), and the Android SDK with
+Android Studio (for adb and its Java). The first build makes its own signing keys
+in `signing/`. That folder is not in the repository: keep a copy of it, because updates need the same keys. How the phone and the
+computer talk is in `PROTOCOL.md`.
+
+## Parts
+
+| Folder | What |
+|---|---|
+| `mac/Sources` | The Mac app (Swift): web server on 127.0.0.1:8790, USB link (adb), Running apps, Clipboard, notifications, Customise window |
+| `windows` | The Windows app (C#, .NET 9): the same server, pairing and pages; Win32 tray, WebView2 Customise. `windows/dev` is a console build of the shared core for tests on the Mac |
+| `web/phone` | The phone's page, shared by the Mac and Windows apps, which put it together into one document |
+| `web/customise` | The Customise window, shared by the Mac and Windows apps |
+| `web/defaults.json` | Settings a fresh install starts with (the installer replaces them with yours) |
+| `android` | The phone app (Java): full screen, holds the page, waits for the Mac |
+| `ios` | The iPhone app (Swift, Wi‑Fi only): full screen, holds the page, finds and pairs with the Mac |
+| `signing` | Local signing keys for the Mac app and the phone app, made by the first build. Never commit them |
+
+## Files on the Mac
+
+`~/Library/Application Support/MyDock`: `config.json` (settings), `wireless.json` (password hash, paired phones), `tls/`, `mydock.log`, clipboard history, icons.
+
+## Licences of included work
+
+The icons are from Lucide (ISC) and the Android QR scanner uses ZXing (Apache 2.0): see `web/THIRD-PARTY.txt`.
