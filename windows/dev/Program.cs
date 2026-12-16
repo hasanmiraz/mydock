@@ -1,0 +1,93 @@
+// MyDock dev: the platform-neutral core (server, pairing, TLS, the phone page, settings) as a console app, to test on a
+// Mac or Linux. Never on MyDock's own ports (it would meet the real MyDock), never advertised on the network, no adb.
+//
+//   MYDOCK_DATA=/tmp/mydock-test dotnet run --project windows/dev
+//
+// Ports: 18790 (cable) and 18791 (Wi‑Fi), or MYDOCK_PORT / MYDOCK_PORT+1. Test-only route, with the cable cookie:
+// POST /dev/call?op=<bridge op> with the op's data as the body, answers what the Customise window would get.
+//
+//   dotnet run --project windows/dev -- --clean a.json b.json    prints each file's settings after Config.Clean, one line each
+//   (to compare with the Mac's rules; new random ids print as kRND / pRND)
+
+using System.Collections.Concurrent;
+using System.Text;
+using System.Text.Json.Nodes;
+using MyDock;
+
+if (args is ["--clean", .. var cleanFiles])
+{
+    foreach (var f in cleanFiles)
+    {
+        if (J.Obj(J.ReadFile(f)) is not JsonObject given) { Console.WriteLine("not a JSON object"); continue; }
+        var known = new HashSet<string>();
+        void Ids(JsonNode? n)
+        {
+            if (n is JsonObject o) { if (J.S(o["id"]) is string s) known.Add(s); foreach (var kv in o) Ids(kv.Value); }
+            else if (n is JsonArray a) foreach (var x in a) Ids(x);
+        }
+        Ids(given);
+        var txt = J.Str(Config.Clean(given));
+        // a made-up id is k or p + a base-36 hash that the file did not have
+        Console.WriteLine(System.Text.RegularExpressions.Regex.Replace(txt, "\"(id|homePage)\":\"([kp])([0-9a-z]{9,13})\"", m => known.Contains(m.Groups[2].Value + m.Groups[3].Value) ? m.Value : $"\"{m.Groups[1].Value}\":\"{m.Groups[2].Value}RND\""));
+    }
+    return 0;
+}
+
+var port = int.TryParse(Environment.GetEnvironmentVariable("MYDOCK_PORT"), out var pp) ? pp : 18790;
+if (port is 8790 or 8791) { Console.Error.WriteLine("not on MyDock's own ports"); return 1; }
+K.Port = port; K.LanPort = port + 1;
+Log.Echo = true;
+
+var q = new BlockingCollection<Action>();
+Main.Init(q.Add);
+var pf = new DevPlatform();
+var app = new App(pf);
+q.Add(() =>
+{
+    app.Start();
+    var route = app.Server.Handler!;
+    app.Server.Handler = (r, c) =>
+    {
+        if (r.Path != "/dev/call") { route(r, c); return; }
+        if (c.Lan || !app.Server.Authorized(r, c)) { c.Fail(401, "not allowed"); return; }
+        var op = r.Q("op") ?? "";
+        if (op == "qrLink") { c.Json(new JsonObject { ["value"] = app.Wireless.QrLink()?.link }); return; } // test only: the link a QR code holds
+        JsonNode? data = r.Body.Length == 0 ? null : JsonValue.Create(Encoding.UTF8.GetString(r.Body));
+        app.Call(op, data).ContinueWith(t => Main.Post(() =>
+        {
+            if (t.IsFaulted) c.Json(new JsonObject { ["error"] = t.Exception!.InnerException!.Message }, 400);
+            else c.Json(new JsonObject { ["value"] = t.Result?.DeepClone() });
+        }));
+    };
+    Console.WriteLine($"dev: http://127.0.0.1:{K.Port}/  (data {K.DataDir}); cookie token in {K.P("token")}");
+});
+foreach (var a in q.GetConsumingEnumerable()) a();
+return 0;
+
+sealed class DevPlatform : IPlatform
+{
+    public string Os => "windows";
+    public string Kind => "PC";
+    public string FilesApp => "Explorer";
+    public string[] Features => ["chromeProfiles", "vscode", "media", "usb", "wifi"];
+    public string ComputerName => "MyDock dev";
+    public bool Locked => false;
+    public IAdvertiser? Advertiser => null; // never on the network: a real phone would find it
+    public string? AdbExe() => null;
+    App? app;
+
+    public void Start(App app)
+    {
+        this.app = app;
+        app.Hub.Set("running-apps", new JsonObject { ["apps"] = new JsonArray(), ["here"] = true });
+    }
+    public void PhonesChanged() => Log.W($"dev: phones {app!.Phones}");
+    public void PageOpened() => Log.W("dev: a page opened");
+    public void RunKey(JsonObject key) => Log.W("dev: run " + J.Str(key));
+    public bool Act(string kind, int n) { Log.W($"dev: act {kind} {n}"); return true; }
+    public string? KeyIcon(string? b, string? a, string? p) => null;
+    public Task<JsonNode?> ListApps() => Task.FromResult<JsonNode?>(new JsonArray());
+    public Task<string> AppIcon(string id) => Task.FromResult("");
+    public Task<string> ChooseFile() => Task.FromResult("");
+    public void OpenAX() { }
+}
