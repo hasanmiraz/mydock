@@ -20,7 +20,7 @@
   window.mydock = {
     on(ev, cb) {
       if (ev === 'push') { subs.push(cb); if (Object.keys(push).length) emit(); }
-      if (ev === 'config') { cfgSubs.push(cb); if (cfg && pager) cb(cfg); }
+      if (ev === 'config') { cfgSubs.push(cb); if (cfg && strip) cb(cfg); }
     },
     // in the Customise preview, only "the page is on screen" and list refreshes go to the Mac
     act(kind, n) { if (PREVIEW && !(n === 9 || (kind === 'pick' && (n === 3 || n === 4)))) return; post('/api/act/' + kind + '?n=' + (n | 0)); },
@@ -95,7 +95,7 @@
   }
 
   // ---------- once the page is there ----------
-  let pager, keysEl, dotsEl, offEl, dimEl, lockEl, noteEl, pkEl;
+  let strip, keysEl, marksEl, offEl, dimEl, lockEl, noteEl, pkEl;
   let shown = [], cur = 0, home = 'apps';
 
   function setOff(on) {
@@ -108,7 +108,7 @@
     if (!c) return;
     const first = !cfg;
     cfg = c;
-    if (!pager) return;
+    if (!strip) return;
     look(c);
     const before = shown[cur];
     syncPages(c.pages || []);
@@ -116,7 +116,7 @@
     renderKeys();
     for (const f of cfgSubs) { try { f(c); } catch (e) { console.error(e); } }
     markOpen();
-    dotsEl.innerHTML = shown.length > 1 ? shown.map(() => '<i></i>').join('') : '';
+    marksEl.innerHTML = shown.length > 1 ? shown.map(() => '<i></i>').join('') : '';
     goTo(first ? home : (shown.includes(before) ? before : home), true);
     night();
   }
@@ -125,43 +125,43 @@
   // come and go. A section is only moved when its place changed: moving one resets its scrolling.
   function syncPages(list) {
     const secs = {}, want = [];
-    for (const s of pager.children) secs[s.dataset.page] = s;
+    for (const s of strip.children) secs[s.dataset.page] = s;
     for (const p of list) {
       let s = secs[p.id];
       if (!s && p.custom) { s = document.createElement('section'); s.className = 'pg cp'; s.dataset.page = p.id; wireKeys(s); }
       if (s && !want.includes(s)) { want.push(s); s.hidden = p.enabled === false; }
     }
     for (const id in secs) if (!want.includes(secs[id])) { if (secs[id].classList.contains('cp')) secs[id].remove(); else want.push(secs[id]); }
-    want.forEach((s, i) => { if (pager.children[i] !== s) pager.insertBefore(s, pager.children[i] || null); });
+    want.forEach((s, i) => { if (strip.children[i] !== s) strip.insertBefore(s, strip.children[i] || null); });
     shown = want.filter((s) => !s.hidden).map((s) => s.dataset.page);
     if (!shown.length) { secs.apps.hidden = false; shown = ['apps']; }
   }
 
-  let pw = 0; // the pager's width when it last settled on a page
+  let pw = 0; // the strip's width when it last settled on a page
   function goTo(id, instant) {
     const i = Math.max(0, shown.indexOf(id));
     cur = i;
-    pw = pager.clientWidth;
-    pager.scrollTo({ left: i * pw, behavior: instant ? 'instant' : 'smooth' });
-    markDots();
+    pw = strip.clientWidth;
+    strip.scrollTo({ left: i * pw, behavior: instant ? 'instant' : 'smooth' });
+    showMark();
   }
   // the screen turned or the window changed size: stay on the same page (the old scroll offset points elsewhere now)
   function resnap() {
-    if (!pager || !pager.clientWidth) return;
-    pw = pager.clientWidth;
-    if (Math.abs(pager.scrollLeft - cur * pw) > 1) pager.scrollTo({ left: cur * pw, behavior: 'instant' });
+    if (!strip || !strip.clientWidth) return;
+    pw = strip.clientWidth;
+    if (Math.abs(strip.scrollLeft - cur * pw) > 1) strip.scrollTo({ left: cur * pw, behavior: 'instant' });
     keyGrid();
     if (mydock.ui.fitTiles) mydock.ui.fitTiles();
   }
-  function markDots() {
-    const ds = dotsEl.children;
+  function showMark() {
+    const ds = marksEl.children;
     for (let i = 0; i < ds.length; i++) ds[i].classList.toggle('on', i === cur);
   }
-  let dotsT = 0;
+  let marksT = 0;
   function onScroll() {
-    if (pager.clientWidth !== pw) { resnap(); return; } // a scroll caused by the resize, not by a finger
-    const i = Math.round(pager.scrollLeft / Math.max(1, pager.clientWidth));
-    if (i !== cur) { cur = i; markDots(); dotsEl.classList.add('on'); clearTimeout(dotsT); dotsT = setTimeout(() => dotsEl.classList.remove('on'), 1500); }
+    if (strip.clientWidth !== pw) { resnap(); return; } // a scroll caused by the resize, not by a finger
+    const i = Math.round(strip.scrollLeft / Math.max(1, strip.clientWidth));
+    if (i !== cur) { cur = i; showMark(); marksEl.classList.add('on'); clearTimeout(marksT); marksT = setTimeout(() => marksEl.classList.remove('on'), 1500); }
   }
 
   // ---------- Shortcuts ----------
@@ -220,9 +220,9 @@
   }
   // a dot under the key while its app is open, like the Dock
   function markOpen() {
-    if (!pager) return;
+    if (!strip) return;
     const d = push['open-apps'] && push['open-apps'].data, open = new Set((d && d.b) || []);
-    for (const el of pager.querySelectorAll('.key[data-b]')) el.classList.toggle('open', open.has(el.dataset.b));
+    for (const el of strip.querySelectorAll('.key[data-b]')) el.classList.toggle('open', open.has(el.dataset.b));
   }
 
   const HOLD_MS = 500, MOVE_PX = 12;
@@ -349,18 +349,18 @@
 
   // ---------- start ----------
   document.addEventListener('DOMContentLoaded', () => {
-    pager = document.getElementById('pager');
+    strip = document.getElementById('strip');
     keysEl = document.getElementById('keys');
-    dotsEl = document.getElementById('dots');
+    marksEl = document.getElementById('marks');
     offEl = document.getElementById('off');
     dimEl = document.getElementById('dim');
     lockEl = document.getElementById('lock');
     noteEl = document.getElementById('note');
     pkEl = document.getElementById('pk');
 
-    pager.addEventListener('scroll', onScroll, { passive: true });
+    strip.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', resnap);
-    if ('ResizeObserver' in window) new ResizeObserver(resnap).observe(pager);
+    if ('ResizeObserver' in window) new ResizeObserver(resnap).observe(strip);
     wireKeys(keysEl);
     pkEl.addEventListener('click', (e) => {
       armPicker();
