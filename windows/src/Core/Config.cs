@@ -145,7 +145,7 @@ public sealed class Config
             if (type == "key")
             {
                 if (CleanAction(k["action"]) is not JsonObject act) continue;
-                t = new JsonObject { ["label"] = Cut(J.S(k["label"]) ?? "", 40), ["icon"] = Cut(J.S(k["icon"]) ?? "square", 40), ["color"] = CleanColor(k["color"]) ?? "#64748b", ["action"] = act };
+                t = new JsonObject { ["label"] = Cut(J.S(k["label"]) ?? "", 40), ["icon"] = Cut(J.S(k["icon"]) ?? "square", 40), ["color"] = CleanColor(k["color"]) ?? "#7f8ea3", ["action"] = act };
                 if (J.B(k["symbol"]) == true) t["symbol"] = true; // the symbol instead of the app's icon
             }
             else
@@ -261,18 +261,18 @@ public sealed class Config
 
         // the phone itself
         var ph = J.Obj(d["phone"]) ?? new JsonObject();
-        var ni = J.Obj(ph["night"]) ?? new JsonObject();
+        var ev = J.Obj(ph["evening"]) ?? new JsonObject();
         string Hhmm(JsonNode? v, string dflt) => J.S(v) is string s && hhmmRe.IsMatch(s) ? s : dflt;
         o["phone"] = new JsonObject
         {
-            ["idleReturnSec"] = Num(ph["idleReturnSec"], 0, 3600, 90),
-            ["idleDimMin"] = Num(ph["idleDimMin"], 0, 240, 5),
+            ["homeAfter"] = Num(ph["homeAfter"], 0, 3600, 120),
+            ["dimAfter"] = Num(ph["dimAfter"], 0, 240, 10),
             ["notifications"] = J.B(ph["notifications"]) ?? true,
             ["vibrate"] = J.B(ph["vibrate"]) ?? true,
-            ["night"] = new JsonObject
+            ["evening"] = new JsonObject
             {
-                ["enabled"] = J.B(ni["enabled"]) ?? true, ["start"] = Hhmm(ni["start"], "00:30"), ["end"] = Hhmm(ni["end"], "07:30"),
-                ["brightness"] = Math.Max(0.0, Math.Min(1.0, Dbl(ni["brightness"]) ?? 0.02)),
+                ["on"] = J.B(ev["on"]) ?? true, ["from"] = Hhmm(ev["from"], "23:00"), ["to"] = Hhmm(ev["to"], "07:00"),
+                ["light"] = Math.Max(0.0, Math.Min(1.0, Dbl(ev["light"]) ?? 0.04)),
             },
         };
         // Wi‑Fi: only the switch lives here; the password and paired phones are in wireless.json

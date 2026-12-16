@@ -79,7 +79,7 @@ final class Config {
             if type == "key" {
                 guard let act = cleanAction(k["action"]) else { continue }
                 t = ["label": String(((k["label"] as? String) ?? "").prefix(40)), "icon": String(((k["icon"] as? String) ?? "square").prefix(40)),
-                     "color": cleanColor(k["color"]) ?? "#64748b", "action": act]
+                     "color": cleanColor(k["color"]) ?? "#7f8ea3", "action": act]
                 if k["symbol"] as? Bool == true { t["symbol"] = true } // the symbol instead of the app's icon
             } else {
                 if let c = cleanColor(k["color"]) { t["color"] = c } // without one it follows the accent
@@ -165,18 +165,18 @@ final class Config {
 
         // the phone itself
         let ph = (d["phone"] as? [String: Any]) ?? [:]
-        let ni = (ph["night"] as? [String: Any]) ?? [:]
+        let ev = (ph["evening"] as? [String: Any]) ?? [:]
         let hhmm = { (v: Any?, dflt: String) -> String in
             if let s = v as? String, s.range(of: "^([01][0-9]|2[0-3]):[0-5][0-9]$", options: .regularExpression) != nil { return s }
             return dflt
         }
         out["phone"] = [
-            "idleReturnSec": max(0, min(3600, (ph["idleReturnSec"] as? Int) ?? 90)),
-            "idleDimMin": max(0, min(240, (ph["idleDimMin"] as? Int) ?? 5)),
+            "homeAfter": max(0, min(3600, (ph["homeAfter"] as? Int) ?? 120)),
+            "dimAfter": max(0, min(240, (ph["dimAfter"] as? Int) ?? 10)),
             "notifications": (ph["notifications"] as? Bool) ?? true,
             "vibrate": (ph["vibrate"] as? Bool) ?? true,
-            "night": ["enabled": (ni["enabled"] as? Bool) ?? true, "start": hhmm(ni["start"], "00:30"), "end": hhmm(ni["end"], "07:30"),
-                      "brightness": max(0.0, min(1.0, (ni["brightness"] as? Double) ?? 0.02))],
+            "evening": ["on": (ev["on"] as? Bool) ?? true, "from": hhmm(ev["from"], "23:00"), "to": hhmm(ev["to"], "07:00"),
+                      "light": max(0.0, min(1.0, (ev["light"] as? Double) ?? 0.04))],
         ]
         // Wi‑Fi: only the switch lives here (the settings go to the phones); the password and paired phones are in wireless.json
         out["wireless"] = ["on": ((d["wireless"] as? [String: Any])?["on"] as? Bool) ?? false]

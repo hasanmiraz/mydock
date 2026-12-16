@@ -330,19 +330,19 @@
   function idle() {
     if (PREVIEW || !cfg) return;
     const ph = cfg.phone || {}, quiet = Date.now() - lastTouch;
-    if (ph.idleReturnSec > 0 && quiet > ph.idleReturnSec * 1000 && shown[cur] !== home && !press) { closePicker(); goTo(home, false); }
-    const dim = ph.idleDimMin > 0 && quiet > ph.idleDimMin * 60000;
+    if (ph.homeAfter > 0 && quiet > ph.homeAfter * 1000 && shown[cur] !== home && !press) { closePicker(); goTo(home, false); }
+    const dim = ph.dimAfter > 0 && quiet > ph.dimAfter * 60000;
     if (dim !== dimmed) { dimmed = dim; dimEl.hidden = !dim; }
   }
   let bright = null;
   function night() {
     if (!NATIVE || !cfg) return;
-    const n = (cfg.phone && cfg.phone.night) || {};
+    const n = (cfg.phone && cfg.phone.evening) || {};
     let want = -1;
-    if (n.enabled) {
+    if (n.on) {
       const m = (s) => { const p = String(s || '0:0').split(':'); return (+p[0]) * 60 + (+p[1] || 0); };
-      const d = new Date(), now = d.getHours() * 60 + d.getMinutes(), a = m(n.start), b = m(n.end);
-      if (a < b ? now >= a && now < b : now >= a || now < b) want = Math.max(0.01, +n.brightness || 0.02);
+      const d = new Date(), now = d.getHours() * 60 + d.getMinutes(), a = m(n.from), b = m(n.to);
+      if (a < b ? now >= a && now < b : now >= a || now < b) want = Math.max(0.01, +n.light || 0.04);
     }
     if (want !== bright) { bright = want; try { NATIVE.setBrightness(want); } catch (e) {} }
   }

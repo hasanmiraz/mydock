@@ -22,9 +22,48 @@
     "columns": 4,
     "keys": [
       {
+        "id": "home",
+        "label": "Finder",
+        "color": "#d9a441",
+        "icon": "folder-open",
+        "action": {
+          "type": "open",
+          "path": "~"
+        }
+      },
+      {
+        "id": "web",
+        "label": "Browser",
+        "color": "#1d8fb8",
+        "icon": "compass",
+        "action": {
+          "type": "chrome"
+        }
+      },
+      {
+        "id": "code",
+        "label": "VS Code",
+        "color": "#3a78d8",
+        "icon": "puzzle",
+        "action": {
+          "type": "vscode"
+        }
+      },
+      {
+        "id": "shell",
+        "label": "Terminal",
+        "color": "#3d4a5c",
+        "icon": "chevron-right",
+        "action": {
+          "type": "app",
+          "app": "Terminal",
+          "bundle": "com.apple.Terminal"
+        }
+      },
+      {
         "id": "claude",
         "label": "Claude",
-        "color": "#d97757",
+        "color": "#c9643f",
         "icon": "asterisk",
         "action": {
           "type": "app",
@@ -33,29 +72,9 @@
         }
       },
       {
-        "id": "vscode",
-        "label": "VS Code",
-        "color": "#2f80ed",
-        "icon": "notebook-pen",
-        "action": {
-          "type": "vscode"
-        }
-      },
-      {
-        "id": "terminal",
-        "label": "Terminal",
-        "color": "#4b5563",
-        "icon": "keyboard",
-        "action": {
-          "type": "app",
-          "app": "Terminal",
-          "bundle": "com.apple.Terminal"
-        }
-      },
-      {
-        "id": "githubdesktop",
+        "id": "git",
         "label": "GitHub Desktop",
-        "color": "#6e40c9",
+        "color": "#6b46b8",
         "icon": "github",
         "action": {
           "type": "app",
@@ -64,18 +83,9 @@
         }
       },
       {
-        "id": "browser",
-        "label": "Browser",
-        "color": "#0ea5e9",
-        "icon": "globe",
-        "action": {
-          "type": "chrome"
-        }
-      },
-      {
         "id": "whatsapp",
         "label": "WhatsApp",
-        "color": "#25d366",
+        "color": "#2bb673",
         "icon": "phone",
         "action": {
           "type": "app",
@@ -84,10 +94,10 @@
         }
       },
       {
-        "id": "discordapp",
+        "id": "discord",
         "label": "Discord",
-        "color": "#5865f2",
-        "icon": "message-square",
+        "color": "#5a68e0",
+        "icon": "headphones",
         "action": {
           "type": "app",
           "app": "Discord",
@@ -97,8 +107,8 @@
       {
         "id": "obs",
         "label": "OBS",
-        "color": "#302e31",
-        "icon": "clapperboard",
+        "color": "#34303a",
+        "icon": "video",
         "action": {
           "type": "app",
           "app": "OBS",
@@ -106,31 +116,30 @@
         }
       },
       {
-        "id": "files",
-        "label": "Finder",
-        "color": "#e5b84b",
-        "icon": "folder",
+        "id": "play",
+        "label": "Play / pause",
+        "color": "#d65a94",
+        "icon": "play",
         "action": {
-          "type": "open",
-          "path": "~"
+          "type": "media",
+          "media": "play"
         }
       },
       {
-        "id": "monitor",
-        "label": "Activity Monitor",
-        "color": "#22c55e",
-        "icon": "chart-column",
+        "id": "next",
+        "label": "Next",
+        "color": "#1f9e94",
+        "icon": "skip-forward",
         "action": {
-          "type": "app",
-          "app": "Activity Monitor",
-          "bundle": "com.apple.ActivityMonitor"
+          "type": "media",
+          "media": "next"
         }
       },
       {
-        "id": "settings",
+        "id": "prefs",
         "label": "Settings",
-        "color": "#94a3b8",
-        "icon": "settings",
+        "color": "#7f8ea3",
+        "icon": "sliders-horizontal",
         "action": {
           "type": "app",
           "app": "System Settings",
@@ -149,15 +158,15 @@
     "screenshots": true
   },
   "phone": {
-    "idleReturnSec": 90,
-    "idleDimMin": 5,
+    "homeAfter": 120,
+    "dimAfter": 10,
     "notifications": true,
     "vibrate": true,
-    "night": {
-      "enabled": true,
-      "start": "00:30",
-      "end": "07:30",
-      "brightness": 0.02
+    "evening": {
+      "on": true,
+      "from": "23:00",
+      "to": "07:00",
+      "light": 0.04
     }
   }
 }

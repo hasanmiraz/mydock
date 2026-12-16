@@ -308,21 +308,21 @@ so what is stored and sent always has this shape (keys sorted when sent):
   "version": 1,
   "pages": [{"id":"mine","title":"My desk","enabled":true,"custom":true,"columns":4,"rows":3,"tiles":[
                {"id":"t1","type":"clock","w":2,"h":1},
-               {"id":"t2","type":"stat","stat":"cpu","w":1,"h":1,"color":"#2f80ed"},
-               {"id":"t3","type":"key","w":1,"h":1,"label":"Mute","icon":"volume-x","color":"#64748b",
+               {"id":"t2","type":"stat","stat":"cpu","w":1,"h":1,"color":"#3a78d8"},
+               {"id":"t3","type":"key","w":1,"h":1,"label":"Mute","icon":"volume-x","color":"#7f8ea3",
                 "action":{"type":"media","media":"mute"}}]},
             {"id":"shortcuts","title":"Shortcuts","enabled":true},{"id":"apps","title":"Running apps","enabled":true},
             {"id":"clipboard","title":"Clipboard","enabled":true},{"id":"media","title":"Media","enabled":true}],
   "homePage": "apps",
   "look": {"accent": "#ff8a3d"},
   "shortcuts": {"columns": 4, "keys": [
-     {"id":"claude","label":"Claude","icon":"asterisk","color":"#d97757","symbol":true,
+     {"id":"claude","label":"Claude","icon":"asterisk","color":"#c9643f","symbol":true,
       "action":{"type":"app","app":"Claude","bundle":"com.anthropic.claudefordesktop"}}]},
   "apps": {"pins": [], "stats": true, "meters": ["cpu","gpu","mem","net"], "weather": true, "clock": true},
   "clipboard": {"keep": 20, "screenshots": true, "kinds": ["text","image","files"], "size": "medium"},
   "media": {"playing": true, "volume": true, "output": true},
-  "phone": {"idleReturnSec": 90, "idleDimMin": 5, "notifications": true, "vibrate": true,
-            "night": {"enabled": true, "start": "00:30", "end": "07:30", "brightness": 0.02}},
+  "phone": {"homeAfter": 120, "dimAfter": 10, "notifications": true, "vibrate": true,
+            "evening": {"on": true, "from": "23:00", "to": "07:00", "light": 0.04}},
   "wireless": {"on": false}
 }
 ```
@@ -341,7 +341,7 @@ so what is stored and sent always has this shape (keys sorted when sent):
   fields `app`, `bundle`, `path`, `command` (non‑empty, cut to 2000), plus `page` / `media` for those two types. `app` needs
   `app` or `bundle`; `open` needs `path`; `command` needs `command`; `page` needs `page` (an id; whether that page exists is not
   checked), else the key is dropped. `media` ∈ `play next prev up down mute` (default `play`). `color` must match
-  `^#[0-9a-fA-F]{6}$` (else `#64748b`). `label` cut to 40, `icon` cut to 40 (default `square`). `symbol: true` (show the
+  `^#[0-9a-fA-F]{6}$` (else `#7f8ea3`). `label` cut to 40, `icon` cut to 40 (default `square`). `symbol: true` (show the
   symbol instead of the app's icon) only when true.
 - `tiles`: `type` ∈ `key clock weather stat media volume clipboard apps note space` (others are dropped), `w` 1–`columns` (1),
   `h` 1–6 (1), `id` as above. A `key` tile has the fields and rules of a Shortcuts key. The others have `color`
@@ -353,8 +353,8 @@ so what is stored and sent always has this shape (keys sorted when sent):
 - `clipboard.keep`: 5–100 (default 20). `screenshots`: default true. `kinds`: as `meters`, of `text image files`. `size`:
   `small`, `medium` (default) or `large`. `kinds` and `size` are only what the phone shows: the computer keeps every kind.
 - `media.playing`, `volume`, `output`: which parts the Media page shows, default true.
-- `phone.idleReturnSec` 0–3600 (90), `idleDimMin` 0–240 (5), `notifications` (true), `vibrate` (true), `night.enabled` (true),
-  `night.start`/`end` `HH:MM` 00:00–23:59 (00:30 / 07:30), `night.brightness` 0–1 (0.02).
+- `phone.homeAfter` (seconds) 0–3600 (120), `dimAfter` (minutes) 0–240 (10), `notifications` (true), `vibrate` (true), `evening.on` (true),
+  `evening.from`/`to` `HH:MM` 00:00–23:59 (23:00 / 07:00), `evening.light` (brightness) 0–1 (0.04).
 - `wireless.on` (false). The password and paired phones are **not** in the config (§9).
 - Types, as Swift casts them: a list with one element of the wrong kind counts as not given (a whole `tiles` or `pins` list
   too); `1`/`0` count as true/false and the reverse; a number with a fraction counts as not given where a whole one is needed;

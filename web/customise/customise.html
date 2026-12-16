@@ -314,7 +314,7 @@
     : H ? H.postMessage({ op, data }) : Promise.reject(new Error('Open this from MyDock on your computer'));
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const COLORS = ['#d97757', '#2f80ed', '#4b5563', '#6e40c9', '#0ea5e9', '#25d366', '#5865f2', '#302e31', '#e5b84b', '#22c55e', '#94a3b8', '#ef4444', '#f97316', '#ec4899', '#14b8a6', '#a3e635'];
+  const COLORS = ['#d94f4f', '#c9643f', '#e07b39', '#d9a441', '#9bbf3b', '#3fae6a', '#2bb673', '#1f9e94', '#1d8fb8', '#3a78d8', '#5a68e0', '#6b46b8', '#d65a94', '#7f8ea3', '#3d4a5c', '#34303a'];
   let KIND = 'Mac', ICONS = {}, saved = null, draft = null, sel = null, apps = null, appIcons = {}, feats = null;
   let page = null; // the page being edited (its id), or null on the other sections
   const BUILTIN = ['shortcuts', 'apps', 'clipboard', 'media'];
@@ -323,7 +323,7 @@
     media: ['Now playing', 'music', 2, 1, 'media'], volume: ['Volume', 'volume-2', 2, 1, 'media'], clipboard: ['Last copies', 'scroll-text', 2, 2],
     apps: ['Open apps', 'app-window', 2, 1], note: ['Note', 'type', 2, 1], space: ['Empty space', 'square', 1, 1] };
   // the accents on offer; any other colour can be picked too
-  const ACCENTS = [['Tangerine', '#ff8a3d'], ['Coral', '#ff6f61'], ['Rose', '#f47bb4'], ['Iris', '#9b8cff'], ['Sky', '#5fa8ff'], ['Lagoon', '#35c2d6'], ['Fern', '#62c96b'], ['Lime', '#c3dd4a'], ['Sun', '#ffcf4a'], ['Sand', '#d8c3a5'], ['Chalk', '#f2ede4']];
+  const ACCENTS = [['Tangerine', '#ff8a3d'], ['Coral', '#f9776a'], ['Rose', '#f47bb4'], ['Iris', '#9b8cff'], ['Sky', '#5fa8ff'], ['Lagoon', '#35c2d6'], ['Fern', '#62c96b'], ['Lime', '#c3dd4a'], ['Sun', '#ffcf4a'], ['Sand', '#d8c3a5'], ['Chalk', '#f2ede4']];
   const STATS = { cpu: 'CPU', gpu: 'GPU', mem: 'Memory', net: 'Network' };
   const newId = (c) => c + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
   const pg = (id) => draft.pages.find((p) => p.id === (id || page));
@@ -443,9 +443,9 @@
     for (const k of KINDS) $('c_' + k).checked = draft.clipboard.kinds.includes(k);
     // phone
     const p = draft.phone;
-    $('pIdle').value = p.idleReturnSec; $('pDim').value = p.idleDimMin; $('pNotes').checked = p.notifications; $('pVib').checked = p.vibrate;
+    $('pIdle').value = p.homeAfter; $('pDim').value = p.dimAfter; $('pNotes').checked = p.notifications; $('pVib').checked = p.vibrate;
     $('wOn').checked = !!(draft.wireless && draft.wireless.on);
-    $('nOn').checked = p.night.enabled; $('nStart').value = p.night.start; $('nEnd').value = p.night.end; $('nB').value = Math.round(p.night.brightness * 100);
+    $('nOn').checked = p.evening.on; $('nStart').value = p.evening.from; $('nEnd').value = p.evening.to; $('nB').value = Math.round(p.evening.light * 100);
   }
   function appName(bundle) { const a = apps && apps.find((x) => x.bundle === bundle); return a ? a.name : bundle; }
 
@@ -724,14 +724,14 @@
   $('pins').addEventListener('click', (e) => { const u = e.target.closest('[data-pinup]'); if (u) { const i = +u.dataset.pinup, P = draft.apps.pins; [P[i - 1], P[i]] = [P[i], P[i - 1]]; render(); changed(); return; } const b = e.target.closest('[data-unpin]'); if (!b) return; draft.apps.pins.splice(+b.dataset.unpin, 1); render(); changed(); });
   bind('cKeep', (x) => draft.clipboard.keep = Math.max(5, Math.min(100, +x.value || 20)));
   bind('cShots', (x) => draft.clipboard.screenshots = x.checked);
-  bind('pIdle', (x) => draft.phone.idleReturnSec = Math.max(0, Math.min(3600, +x.value || 0)));
-  bind('pDim', (x) => draft.phone.idleDimMin = Math.max(0, Math.min(240, +x.value || 0)));
+  bind('pIdle', (x) => draft.phone.homeAfter = Math.max(0, Math.min(3600, +x.value || 0)));
+  bind('pDim', (x) => draft.phone.dimAfter = Math.max(0, Math.min(240, +x.value || 0)));
   bind('pNotes', (x) => draft.phone.notifications = x.checked);
   bind('pVib', (x) => draft.phone.vibrate = x.checked);
-  bind('nOn', (x) => draft.phone.night.enabled = x.checked);
-  bind('nStart', (x) => { if (x.value) draft.phone.night.start = x.value; });
-  bind('nEnd', (x) => { if (x.value) draft.phone.night.end = x.value; });
-  bind('nB', (x) => draft.phone.night.brightness = Math.max(0.01, Math.min(1, (+x.value || 2) / 100)));
+  bind('nOn', (x) => draft.phone.evening.on = x.checked);
+  bind('nStart', (x) => { if (x.value) draft.phone.evening.from = x.value; });
+  bind('nEnd', (x) => { if (x.value) draft.phone.evening.to = x.value; });
+  bind('nB', (x) => draft.phone.evening.light = Math.max(0.01, Math.min(1, (+x.value || 4) / 100)));
 
   async function save() {
     if (!dirty()) return;

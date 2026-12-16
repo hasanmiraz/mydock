@@ -141,13 +141,14 @@ GPU stays empty on Windows. That is expected.
 | Key | Should | Works? |
 |---|---|---|
 | Explorer | open your home folder | |
-| Task Manager | open Task Manager (Windows may ask for permission first) | |
 | Settings | open Windows Settings | |
 | Terminal | open Windows Terminal | |
 | Browser | open Chrome's profile picker (needs Chrome) | |
 | Browser, held | list your Chrome profiles on the phone | |
 | VS Code | start a Claude Code session in VS Code | |
 | VS Code, held | list your recent folders on the phone | |
+| Play / pause | play or pause what is playing on the PC | |
+| Next | skip to the next song | |
 | An app you don't have | do nothing, without crashing | |
 
 - [ ] Keys show the app's own icon, if the app is installed
