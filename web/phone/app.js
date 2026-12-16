@@ -24,7 +24,7 @@
     },
     // in the Customise preview, only "the page is on screen" and list refreshes go to the Mac
     act(kind, n) { if (PREVIEW && !(n === 9 || (kind === 'pick' && (n === 3 || n === 4)))) return; post('/api/act/' + kind + '?n=' + (n | 0)); },
-    run(id) { if (!PREVIEW) post('/api/run?k=' + encodeURIComponent(id)); },
+    run(id) { if (!PREVIEW) post('/api/press?k=' + encodeURIComponent(id)); },
     ui: {},                // drawing helpers the pages share
     preview: PREVIEW,
     buzz: (ms) => buzz(ms),
@@ -56,7 +56,7 @@
   const lost = (why) => { if (NATIVE && NATIVE.lost) { try { NATIVE.lost(why); return true; } catch (e) {} } return false; };
   function connect() {
     if (es) es.close();
-    es = new EventSource('/api/events');
+    es = new EventSource('/api/live');
     es.onopen = () => { lastMsg = Date.now(); setOff(false); };
     es.onmessage = (e) => { lastMsg = Date.now(); let m; try { m = JSON.parse(e.data); } catch (x) { return; } onMsg(m); };
     es.onerror = () => {

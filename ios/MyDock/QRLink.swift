@@ -1,5 +1,5 @@
 // What the QR code in MyDock → Customise → Wi‑Fi holds:
-// mydock://pair?v=1&id=<mac id>&n=<name>&h=<IPv4,IPv4…>&p=8791&fp=<sha-256 of the cert>&t=<one-time ticket>
+// mydock://join?link=2&id=<mac id>&n=<name>&ips=<IPv4,IPv4…>&p=8791&cert=<sha-256 of the cert>&t=<one-time ticket>
 import Foundation
 import Network
 
@@ -13,20 +13,20 @@ struct QRLink: Equatable {
 
     static func parse(_ text: String) -> QRLink? {
         guard text.count <= 2048, let c = URLComponents(string: text.trimmingCharacters(in: .whitespacesAndNewlines)),
-              c.scheme?.lowercased() == "mydock", c.host?.lowercased() == "pair" else { return nil }
+              c.scheme?.lowercased() == "mydock", c.host?.lowercased() == "join" else { return nil }
         var q: [String: String] = [:]
         for i in c.queryItems ?? [] where q[i.name] == nil { q[i.name] = i.value ?? "" }
 
-        guard q["v"] == "1" else { return nil }
+        guard q["link"] == "2" else { return nil }
         guard let id = q["id"], !id.isEmpty, id.count <= 128 else { return nil }
-        guard let fp = q["fp"]?.lowercased(), fp.count == 64, fp.allSatisfy({ $0.isASCII && $0.isHexDigit }) else { return nil }
+        guard let fp = q["cert"]?.lowercased(), fp.count == 64, fp.allSatisfy({ $0.isASCII && $0.isHexDigit }) else { return nil }
         guard let t = q["t"], (8...256).contains(t.count),
               t.unicodeScalars.allSatisfy({ $0.isASCII && (CharacterSet.alphanumerics.contains($0) || "-_.~".unicodeScalars.contains($0)) }) else { return nil }
         let port = Int(q["p"] ?? "8791") ?? 0
         guard (1...65535).contains(port) else { return nil }
 
         var hosts: [String] = []
-        for h in (q["h"] ?? "").split(separator: ",").prefix(8) {
+        for h in (q["ips"] ?? "").split(separator: ",").prefix(8) {
             let s = h.trimmingCharacters(in: .whitespaces)
             guard let a = IPv4Address(s), usable(a), !hosts.contains(s) else { continue }
             hosts.append(s)

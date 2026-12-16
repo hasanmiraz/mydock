@@ -18,7 +18,7 @@ On the Mac, with the same core code (`windows/dev`, a console build; scratch dat
 announcement, made-up test password), both normally and **trimmed like the Windows exe**:
 
 - `/api/hello` (`os: windows`), Host check (421), auth (401 without the cookie, cookie set by `/`), phone page assembly
-  (no placeholders left, "PC" in it, UI hash equal to an independent FNV-1a computation), `/api/events` snapshot.
+  (no placeholders left, "PC" in it, UI hash equal to an independent FNV-1a computation), `/api/live` snapshot.
 - Settings rules (`Config.Clean`, with custom pages, page options and the accent colour): 3,072 settings files (72
   hand-written awkward ones, 3,000 random) through the Mac's own rules and these gave the same settings in all but 5.
   Those five need text the Customise window does not send: labels past its length limit in Hindi or Bengali (Swift counts a joined consonant group as

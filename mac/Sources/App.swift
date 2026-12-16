@@ -179,12 +179,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case "/api/hello":
             wireless.prepareCode() // the phone notes the Wi‑Fi certificate over the cable, before it ever uses Wi‑Fi
             c.json(["os": "mac", "host": wireless.macName, "name": wireless.macName, "id": wireless.macId, "fp": wireless.fingerprint, "port": Int(Wireless.port), "wireless": wireless.listening]); return
-        case "/api/pair":
+        case "/api/join":
             pair(r, c); return
         default: break
         }
         guard server.authorized(r, c) else { c.fail(401, "not allowed"); return }
-        if p == "/api/events" {
+        if p == "/api/live" {
             server.addStream(c)
             c.event(hub.snapshot(config: config.json, ui: page.version))
             return
@@ -194,7 +194,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             guard r.method == "POST" else { c.fail(405, "POST only"); return }
             let n = r.qi("n") ?? 0
             switch p {
-            case "/api/run": keys.run(r.q("k") ?? "")
+            case "/api/press": keys.run(r.q("k") ?? "")
             case "/api/act/apps": apps.act(n)
             case "/api/act/clip": clip.act(n)
             case "/api/act/pick": pick.act(n)

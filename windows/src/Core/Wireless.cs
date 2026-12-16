@@ -82,7 +82,7 @@ public sealed class Wireless
     public bool HasPassword => pw != null;
     public string Name => HostName();
     /// what people compare on the phone and the computer: the start of the certificate's fingerprint
-    public string Code => Fingerprint.Length >= 8 ? Fingerprint[..4].ToUpperInvariant() + " " + Fingerprint[4..8].ToUpperInvariant() : "";
+    public string Code => Fingerprint.Length >= 8 ? Convert.ToUInt32(Fingerprint[..8], 16).ToString("D10", System.Globalization.CultureInfo.InvariantCulture).Insert(5, " ") : "";
     public bool Locked => LockedUntil > Util.NowSec();
 
     // ---------- on and off ----------
@@ -321,7 +321,7 @@ public sealed class Wireless
         ticketHash = Util.Sha256Hex(t);
         ticketUntil = Util.NowSec() + TicketSeconds;
         static string E(string s) => Uri.EscapeDataString(s);
-        var link = $"mydock://pair?v=1&id={E(HostId)}&n={E(Name)}&h={string.Join(",", ips.Take(4))}&p={K.LanPort}&fp={Fingerprint}&t={E(t)}";
+        var link = $"mydock://join?link=2&id={E(HostId)}&n={E(Name)}&ips={string.Join(",", ips.Take(4))}&p={K.LanPort}&cert={Fingerprint}&t={E(t)}";
         return (link, ticketUntil);
     }
 

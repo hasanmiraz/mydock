@@ -263,7 +263,7 @@ final class PanelController: UIViewController, WKNavigationDelegate {
             var body: [String: Any] = ["id": Store.deviceId, "name": UIDevice.current.name]
             for (k, v) in secret { body[k] = v }
             let r: Link.Reply
-            do { r = try await t.link.request(t.host, t.port, "/api/pair", method: "POST", body: body, timeout: 10) } catch {
+            do { r = try await t.link.request(t.host, t.port, "/api/join", method: "POST", body: body, timeout: 10) } catch {
                 self.pairView?.done("\(t.name) didn't answer. Check that both are on the same Wi‑Fi and try again.")
                 return
             }

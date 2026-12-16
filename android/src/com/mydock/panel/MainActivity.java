@@ -564,7 +564,7 @@ public class MainActivity extends Activity {
 
     void askPassword(String host, int port, String id, String name, String fp, boolean checked) {
         EditText e = field("Password", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        String code = fp.substring(0, 4).toUpperCase() + " " + fp.substring(4, 8).toUpperCase();
+        String d = String.format(java.util.Locale.ROOT, "%010d", Long.parseLong(fp.substring(0, 8), 16)), code = d.substring(0, 5) + " " + d.substring(5);
         ask("Pair with " + name, "Mac code  " + code + "\n" + (checked ? "Checked over the cable." : "Check that MyDock on the Mac shows the same code (Customise → Wi‑Fi).")
                 + "\n\nType the Wi‑Fi password you set on the Mac. After 3 wrong tries pairing is locked for 30 minutes.",
                 e, "Pair", () -> { String pw = e.getText().toString(); if (!pw.isEmpty()) pair(new String[] { host }, port, id, name, fp, pw, null); });
@@ -572,8 +572,8 @@ public class MainActivity extends Activity {
 
     /** The link in the Mac's QR code: where the Mac is, its certificate, and a ticket that works once. */
     void pairFromQr(Uri u) {
-        String id = u.getQueryParameter("id"), name = u.getQueryParameter("n"), hs = u.getQueryParameter("h"),
-               fp = u.getQueryParameter("fp"), t = u.getQueryParameter("t");
+        String id = u.getQueryParameter("id"), name = u.getQueryParameter("n"), hs = u.getQueryParameter("ips"),
+               fp = u.getQueryParameter("cert"), t = u.getQueryParameter("t");
         if (id == null || hs == null || t == null || fp == null || !fp.matches("^[0-9a-f]{64}$")) { setNote("That QR code is not a MyDock pairing code."); return; }
         String known = prefs.getString("known:" + id, null);
         if (known != null && !known.equals(fp)) { setNote("This QR code is not from the Mac this phone knows from the cable."); return; }
@@ -600,7 +600,7 @@ public class MainActivity extends Activity {
             String host = hosts[0];
             for (String h : hosts) {
                 if (!h.matches("^[0-9]{1,3}(\\.[0-9]{1,3}){3}$")) continue;
-                r = https(h, port, "POST", "/api/pair", body, fp, null, 4000);
+                r = https(h, port, "POST", "/api/join", body, fp, null, 4000);
                 host = h;
                 if (r.code != -1) break;
             }

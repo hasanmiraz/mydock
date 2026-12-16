@@ -18,10 +18,11 @@ enum Pin {
         return (.useCredential, URLCredential(trust: trust))
     }
 
-    /// "XXXX XXXX": the first 8 hex digits of the fingerprint, as the Mac shows it in Customise.
+    /// The start of the fingerprint as ten digits, "01234 56789", as the Mac shows it in Customise.
     static func code(_ fp: String) -> String {
-        let s = String(fp.prefix(8)).uppercased()
-        return s.count < 8 ? s : String(s.prefix(4)) + " " + String(s.suffix(4))
+        guard fp.count >= 8, let n = UInt32(fp.prefix(8), radix: 16) else { return "" }
+        let s = String(format: "%010u", n)
+        return s.prefix(5) + " " + s.suffix(5)
     }
 }
 

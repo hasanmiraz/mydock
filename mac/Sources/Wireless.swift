@@ -60,11 +60,11 @@ final class Wireless {
 
     var hasPassword: Bool { pw != nil }
     var macName: String { Host.current().localizedName ?? "Mac" }
-    /// what people compare on the phone and the Mac: the start of the certificate's fingerprint
+    /// what people compare on the phone and the Mac: the start of the certificate's fingerprint, as ten digits
     var code: String {
-        guard fingerprint.count >= 8 else { return "" }
-        let s = fingerprint.prefix(8).uppercased()
-        return s.prefix(4) + " " + s.suffix(4)
+        guard let n = UInt32(fingerprint.prefix(8), radix: 16) else { return "" }
+        let s = String(format: "%010u", n)
+        return s.prefix(5) + " " + s.suffix(5)
     }
     var locked: Bool { lockedUntil > Date().timeIntervalSince1970 }
 
@@ -251,10 +251,10 @@ final class Wireless {
         ticketHash = Wireless.sha256hex(t)
         ticketUntil = Date().timeIntervalSince1970 + Wireless.ticketSeconds
         var c = URLComponents()
-        c.scheme = "mydock"; c.host = "pair"
-        c.queryItems = [.init(name: "v", value: "1"), .init(name: "id", value: macId), .init(name: "n", value: macName),
-                        .init(name: "h", value: ips.prefix(4).joined(separator: ",")), .init(name: "p", value: String(Wireless.port)),
-                        .init(name: "fp", value: fingerprint), .init(name: "t", value: t)]
+        c.scheme = "mydock"; c.host = "join"
+        c.queryItems = [.init(name: "link", value: "2"), .init(name: "id", value: macId), .init(name: "n", value: macName),
+                        .init(name: "ips", value: ips.prefix(4).joined(separator: ",")), .init(name: "p", value: String(Wireless.port)),
+                        .init(name: "cert", value: fingerprint), .init(name: "t", value: t)]
         return c.string.map { ($0, ticketUntil) }
     }
 

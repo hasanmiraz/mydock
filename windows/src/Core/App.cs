@@ -159,12 +159,12 @@ public sealed class App
                 c.Json(new JsonObject { ["os"] = Pf.Os, ["host"] = Wireless.Name, ["name"] = Wireless.Name, ["id"] = Wireless.HostId,
                     ["fp"] = Wireless.Fingerprint, ["port"] = K.LanPort, ["wireless"] = Wireless.Listening });
                 return;
-            case "/api/pair":
+            case "/api/join":
                 Pair(r, c);
                 return;
         }
         if (!Server.Authorized(r, c)) { c.Fail(401, "not allowed"); return; }
-        if (p == "/api/events")
+        if (p == "/api/live")
         {
             Server.AddStream(c);
             c.Event(Hub.Snapshot(Config.Json, Page.Version));
@@ -177,7 +177,7 @@ public sealed class App
             int n = r.Qi("n") ?? 0;
             switch (p)
             {
-                case "/api/run": RunKey(r.Q("k") ?? ""); break;
+                case "/api/press": RunKey(r.Q("k") ?? ""); break;
                 case "/api/act/apps": Pf.Act("apps", n); break;
                 case "/api/act/clip": Pf.Act("clip", n); break;
                 case "/api/act/pick": Pf.Act("pick", n); break;

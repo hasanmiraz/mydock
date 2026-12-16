@@ -59,7 +59,7 @@ Set-Cookie: mydock=<token>; Path=/; SameSite=Strict; HttpOnly; Max-Age=315360000
 Every protected route needs `Cookie: mydock=<token>`. Other web pages on the computer cannot send it (SameSite=Strict) or
 read it (HttpOnly), and the host check stops rebinding.
 
-**Wi‑Fi (port 8791):** a paired phone's own key (from `/api/pair`), sent either as the header `X-MyDock-Device: <key>` (the
+**Wi‑Fi (port 8791):** a paired phone's own key (from `/api/join`), sent either as the header `X-MyDock-Device: <key>` (the
 phone app's first load) or as the `mydock` cookie. The host keeps only `sha256hex(key)` per device; a key of fewer than 20
 or more than 100 characters is never looked up. A good key also tags the connection with the device id (for "online" in
 Customise and for cutting a removed phone off). `GET /` over Wi‑Fi turns the key into the cookie:
@@ -80,7 +80,7 @@ Open routes (no auth):
 | `/customise` | any | Cable port only: `web/customise/customise.html` with the local cookie. Over Wi‑Fi: `404 not here`. |
 | `/favicon.ico` | any | `204`, empty. |
 | `/api/hello` | any | JSON (below). Also makes the Wi‑Fi certificate if there is none yet, so the phone can learn `fp` over the cable before it ever uses Wi‑Fi. |
-| `/api/pair` | POST | Pairing (§9). |
+| `/api/join` | POST | Pairing (§9). |
 
 `/api/hello`:
 
@@ -95,9 +95,9 @@ Everything below needs auth (§3), else `401 not allowed`:
 
 | Route | Method | Answer |
 |---|---|---|
-| `/api/events` | GET | The event stream (§5). |
+| `/api/live` | GET | The event stream (§5). |
 | `/api/ok` | any | `{"ok":true}`: lets a phone check its key or cookie. |
-| `/api/run?k=<key id>` | POST | Runs a Shortcuts key (§7). Always `{"ok":true}`. |
+| `/api/press?k=<key id>` | POST | Runs a Shortcuts key (§7). Always `{"ok":true}`. |
 | `/api/act/apps?n=<int>` | POST | Running apps action (§7). |
 | `/api/act/clip?n=<int>` | POST | Clipboard action. |
 | `/api/act/pick?n=<int>` | POST | Chrome / VS Code picker action. |
@@ -118,7 +118,7 @@ Everything below needs auth (§3), else `401 not allowed`:
 
 The icon is drawn once at 144 px and kept as `icons/k<hash>.png`.
 
-## 5. The event stream (`/api/events`)
+## 5. The event stream (`/api/live`)
 
 Server‑Sent Events, one stream per open phone page:
 
@@ -260,7 +260,7 @@ At most 12 items. `v` is the action code to send back (`10*i + 5` Chrome profile
 `n` is an integer. All answer `{"ok":true}` at once; the work happens after. While the computer is locked, Shortcuts keys,
 Running apps actions (except pin) and clipboard *paste* are refused (logged).
 
-**`/api/run?k=<id>`** runs key `id`, from the Shortcuts page or a key tile on a custom page, by its `action.type`:
+**`/api/press?k=<id>`** runs key `id`, from the Shortcuts page or a key tile on a custom page, by its `action.type`:
 - `app`: open the app by `bundle`, else by `app` (name).
 - `open`: a URL (`scheme://…`) opens in its app; anything else is a path (`~` expanded) opened in its default app.
 - `command`: runs in the shell (`/bin/sh -c` on the Mac; Windows: §14) from the home folder, no window, output dropped.
@@ -379,11 +379,11 @@ seconds since 1970 (floating point).
 
 - **Certificate:** RSA 2048, SHA‑256, self‑signed, CN `MyDock <hostId>`, 10 years. Made once, kept in `tls/` (Mac: `id.p12`
   plus `pass`; Windows: `id.pfx` plus `pass`), never put in a system store. `fp` = lower‑case hex SHA‑256 of the
-  certificate's DER bytes. The **code** people compare = first 8 hex of `fp`, upper‑case, as `XXXX XXXX`.
+  certificate's DER bytes. The **code** people compare = first 8 hex of `fp` as one number, in ten digits: `01234 56789`.
 - **Listener:** runs only while `wireless.on` and a password is set. Stopping it drops every Wi‑Fi connection.
 - **Password:** 6–128 characters (else `"Use at least 6 characters."` / `"That is too long."`). Stored as PBKDF2‑HMAC‑SHA256,
   16‑byte random salt, 200 000 rounds, 32 bytes. Checked in constant time. Setting a password clears the lock and the fails.
-- **`POST /api/pair`**, either port, body JSON only (`Content-Type` must start with `application/json`):
+- **`POST /api/join`**, either port, body JSON only (`Content-Type` must start with `application/json`):
   `{"id":"<phone id ^[A-Za-z0-9-]{8,64}$>","name":"<phone name>","password":"…"}` or `{…,"ticket":"…"}`. Anything else:
   `400 {"error":"bad"}`. `name` trimmed, default `Phone`, kept to 60.
 
@@ -404,11 +404,11 @@ seconds since 1970 (floating point).
   last 20 retired hashes (so a late scan is told `expired`, not counted as a guess). Closing Customise retires the ticket.
 
   ```
-  mydock://pair?v=1&id=<hostId>&n=<name>&h=<ip>,<ip>&p=8791&fp=<64 hex>&t=<ticket>
+  mydock://join?link=2&id=<hostId>&n=<name>&ips=<ip>,<ip>&p=8791&cert=<64 hex>&t=<ticket>
   ```
-  `h` = up to 4 LAN IPv4 addresses. Query values percent‑encoded as URL query items. The QR image: error correction M,
+  `ips` = up to 4 LAN IPv4 addresses. Query values percent‑encoded as URL query items. The QR image: error correction M,
   black on white, 8 px per module, as a PNG data URL.
-- **Addresses** (`ips`, `h`, Customise): the computer's IPv4 addresses on its LAN interfaces (Mac: `en*`, up). Never loopback.
+- **Addresses** (`ips`, Customise): the computer's IPv4 addresses on its LAN interfaces (Mac: `en*`, up). Never loopback.
 - **Remove a phone:** drops its entry and closes its open Wi‑Fi connections at once.
 
 ## 10. Cable (adb)
