@@ -1,0 +1,110 @@
+/* MyDock's look: solid warm-grey blocks on black, no outlines, no gradients. Colour comes from one accent the person chooses
+   (app.js sets --acc, --ink and --lit from it): --acc fills, --ink is readable on it, --lit is the accent for text and thin marks on black. */
+:root { --acc: #ff8a3d; --ink: #17120c; --lit: #ff8a3d; --s1: #1c1a18; --s2: #2c2925; --s3: #3b3732; --hi: #f6f1e9; --tx: #d9d4cc; --mut: #9a9288; --dim: #5d574f;
+  --line: #2c2925; --warn: #ffd257; --red: #ff6b5e; --r: 10px; }
+html, body { margin: 0; height: 100%; background: #000; color: var(--tx); overflow: hidden; overscroll-behavior: none;
+  font: 14px/1.3 system-ui, Roboto, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
+* { -webkit-tap-highlight-color: transparent; }
+body { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+[hidden] { display: none !important; }
+svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* pages side by side; a swipe moves one page */
+#pager { position: fixed; inset: 0; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory;
+  overscroll-behavior: contain; scrollbar-width: none; }
+#pager::-webkit-scrollbar { display: none; }
+.pg { flex: 0 0 100%; width: 100%; height: 100%; box-sizing: border-box; scroll-snap-align: start; scroll-snap-stop: always;
+  overflow: hidden; position: relative; contain: strict; content-visibility: auto; contain-intrinsic-size: 100vw 100vh;
+  /* the same room around each page as before: clear of the camera hole on either side */
+  padding: max(10px, env(safe-area-inset-top)) max(36px, env(safe-area-inset-left), env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)); }
+
+/* which page: a strip along the bottom edge, one part per page, shown for a moment after a page change */
+#dots { position: fixed; left: 0; right: 0; bottom: 0; height: 4px; display: flex; gap: 3px; opacity: 0; transition: opacity .4s; pointer-events: none; }
+#dots.on { opacity: 1; transition: opacity .15s; }
+#dots i { flex: 1; background: var(--s2); }
+#dots i.on { background: var(--lit); }
+
+/* Shortcuts: a key is a block with its picture at the top left and its name under it; a wide one has them side by side */
+#keys { height: 100%; box-sizing: border-box; display: grid; gap: 6px; }
+.key { position: relative; min-width: 0; min-height: 0; border-radius: var(--r); background: var(--s1); overflow: hidden; container-type: size; touch-action: pan-x; transition: background-color .25s; }
+.key.down { background: var(--s3); transition: none; }
+.k-in { position: absolute; inset: 0; box-sizing: border-box; padding: clamp(6px, 10cqmin, 16px); display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 4px; }
+.k-pic { flex: none; display: grid; place-items: center; width: clamp(24px, 42cqmin, 64px); height: clamp(24px, 42cqmin, 64px); border-radius: 22%; background: var(--k); color: #fff; }
+.k-pic.dk { color: #17120c; }
+.key .k-icon { width: 56%; height: 56%; }
+.key .k-app { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.key.img .k-pic { background: none; } .key.img .k-icon, .key:not(.img) .k-app { display: none; }
+.key .k-label { max-width: 100%; font-size: clamp(11px, 13cqmin, 17px); font-weight: 600; line-height: 1.15; color: var(--hi); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@container (max-height: 66px) or (min-aspect-ratio: 5/2) {
+  .k-in { flex-direction: row; align-items: center; justify-content: flex-start; gap: 10px; padding: 6px 12px; }
+  .key .k-label { font-size: clamp(11px, 20cqmin, 18px); }
+}
+@container (max-width: 84px) { .k-in { padding: 6px; } .key .k-label { font-size: 11px; font-weight: 500; } }
+/* its app is open: a tab on the left edge */
+.key .k-on { position: absolute; left: 0; top: 50%; width: 4px; height: 34%; transform: translateY(-50%); border-radius: 0 4px 4px 0; background: var(--lit); opacity: 0; transition: opacity .25s; }
+.key.open .k-on { opacity: 1; }
+/* holding it opens a list: a folded corner */
+.key .k-hold { position: absolute; top: 0; right: 0; border: 7px solid; border-color: var(--s3) var(--s3) transparent transparent; }
+.key.ran::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 3px var(--lit); animation: ran .6s forwards; }
+@keyframes ran { 40% { opacity: 1; } to { opacity: 0; } }
+#keys .empty { grid-column: 1 / -1; align-self: center; text-align: center; color: var(--mut); }
+
+/* the Mac is offline */
+#off { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 7px 14px;
+  border-radius: 8px; background: var(--s2); color: var(--tx); font-size: 13px; z-index: 30; }
+#off i { width: 7px; height: 7px; border-radius: 4px; background: var(--warn); animation: blink 1.2s infinite; }
+@keyframes blink { 50% { opacity: .3; } }
+
+/* idle dim */
+#dim { position: fixed; inset: 0; background: rgba(0,0,0,.72); z-index: 40; }
+
+/* the Mac is locked */
+#lock { position: fixed; inset: 0; background: rgba(0,0,0,.86); z-index: 50; display: flex; align-items: center; justify-content: center; }
+#lock .lk { display: flex; flex-direction: column; align-items: center; gap: 10px; color: var(--dim); transition: transform 1s; }
+#lock svg { width: 30px; height: 30px; stroke-width: 1.6; }
+#lock span { font-size: 14px; opacity: 0; transition: opacity .3s; }
+#lock.hint span { opacity: 1; color: var(--mut); }
+
+/* a Mac notification */
+#note { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(560px, 80vw); box-sizing: border-box; display: flex; gap: 14px;
+  align-items: flex-start; padding: 16px 18px; border-radius: 14px; background: var(--s2); border-left: 5px solid var(--lit);
+  box-shadow: 0 0 0 100vmax rgba(0,0,0,.45); z-index: 45; animation: nin .18s ease-out; }
+@keyframes nin { from { opacity: 0; transform: translate(-50%, -46%); } }
+#note img { width: 44px; height: 44px; flex: none; }
+#note .nt { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+#note small { color: var(--mut); font-size: 12px; }
+#note b { color: var(--hi); font-size: 15px; font-weight: 600; }
+#note span { color: var(--tx); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* picker popup (Chrome profiles, VS Code folders) */
+#pk { position: fixed; inset: 0; z-index: 35; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; }
+.pk-box { width: min(760px, 88vw); max-height: 86vh; display: flex; flex-direction: column; border-radius: 14px; background: var(--s1); overflow: hidden; animation: nin2 .16s ease-out; }
+@keyframes nin2 { from { opacity: 0; transform: scale(.97); } }
+.pk-hd { display: flex; align-items: center; padding: 14px 14px 8px 20px; }
+.pk-hd b { font-size: 17px; font-weight: 600; color: var(--hi); }
+.pk-x { margin-left: auto; width: 38px; height: 38px; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: var(--mut); }
+.pk-x:active { background: var(--s3); }
+.pk-x svg { width: 20px; height: 20px; }
+.pk-list { padding: 4px 12px 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; overflow-y: auto; }
+.pk-it { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: var(--r); background: var(--s2); min-width: 0; }
+.pk-it:active { background: var(--s3); }
+.pk-av { width: 34px; height: 34px; flex: none; border-radius: 8px; display: flex; align-items: center; justify-content: center; overflow: hidden;
+  background: var(--s3); color: #fff; font-weight: 600; }
+.pk-av img { width: 100%; height: 100%; object-fit: cover; }
+.pk-av svg { width: 18px; height: 18px; color: var(--tx); }
+.pk-tx { min-width: 0; display: flex; flex-direction: column; }
+.pk-tx b { font-weight: 500; color: var(--hi); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pk-tx span { font-size: 12px; color: var(--mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pk-none { grid-column: 1 / -1; color: var(--mut); padding: 18px; text-align: center; }
+
+/* an upright phone: the camera hole is at the top, the sides need little room */
+@media (orientation: portrait) {
+  .pg { padding: max(36px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-left), env(safe-area-inset-right)) max(22px, env(safe-area-inset-bottom)); }
+  #off { top: max(40px, calc(env(safe-area-inset-top) + 6px)); } /* below the camera hole */
+}
+@media (max-width: 520px) {
+  .pk-list { grid-template-columns: 1fr; }
+  #note { width: 92vw; }
+}
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

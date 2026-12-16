@@ -1,0 +1,878 @@
+<style>
+  /* Running apps. Colours come from app.css (:root) */
+  #ra { --btn: 42px; --fs: 14px; --gap: 6px; height: 100%; display: flex; flex-direction: column; color: var(--tx); font: var(--fs)/1.25 system-ui, Roboto, "Segoe UI", sans-serif;
+        -webkit-font-smoothing: antialiased; touch-action: pan-x pan-y; }
+  @media (min-width: 1500px) { #ra { --btn: 48px; --fs: 16px; --gap: 8px; } }
+  #ra * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  #ra img { -webkit-user-drag: none; user-drag: none; pointer-events: none; }
+  #ra svg { width: 20px; height: 20px; flex: none; display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* along the top: the clock, the computer's usage, the weather. No app count, expand-all or freshness dot */
+  #ra .hd { flex: none; display: flex; align-items: center; gap: 26px; padding: 2px 4px 12px; }
+  #ra .hd > .n, #ra .hd > .l, #ra .hd > .fz, #ra .hd > [data-a=mode] { display: none !important; }
+  #ra .hd.none, #ra .rs.none, #ra .m.none, #ra .wx.noc .ck, #ra .wx.now .wi, #ra .wx.now .wt { display: none !important; }
+  #ra .wx { display: contents; }
+  #ra .wx .ck, #ra .wx .wt { display: flex; flex-direction: column; line-height: 1.1; white-space: nowrap; }
+  #ra .wx .ck { order: 0; }
+  #ra .wx .wi { order: 2; width: 34px; height: 34px; flex: none; margin: 0 -16px 0 auto; }
+  #ra .wx .wt { order: 3; }
+  #ra .wx .wi svg { width: 100%; height: 100%; overflow: visible; stroke-width: 1.5; }
+  #ra .wx b { font-size: 1.3em; font-weight: 700; color: var(--hi); font-variant-numeric: tabular-nums; }
+  #ra .wx .ck b { font-size: 2em; font-weight: 700; letter-spacing: -.03em; line-height: 1; }
+  #ra .wx small { font-size: .8em; color: var(--mut); margin-top: 3px; }
+  #ra .wx .wt small em { font-style: normal; margin: 0 4px; }
+
+  /* usage: the number over its name, with one column per sample beside it (memory: a row of cells) */
+  #ra .rs { order: 1; flex: 1; display: flex; align-items: center; gap: 18px; min-width: 0; transition: opacity .5s; contain: layout style; }
+  #ra .rs[hidden], #ra .m[hidden] { display: none; }
+  #ra .rs.stale { opacity: .35; }
+  #ra .m { --mc: var(--lit); flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 9px; }
+  #ra .m.w { --mc: var(--warn); }
+  #ra .m.c { --mc: var(--red); }
+  #ra .m .t { flex: none; display: flex; flex-direction: column-reverse; gap: 4px; line-height: 1; min-width: 3em; }
+  #ra .m .k { font-size: .8em; color: var(--mut); }
+  #ra .m .v { font-size: 1.1em; font-weight: 700; color: var(--hi); font-variant-numeric: tabular-nums; }
+  #ra .m.w .v, #ra .m.c .v { color: var(--mc); }
+  #ra .m .v small { font-size: .78em; color: var(--mut); font-weight: 500; }
+  #ra .m .sp { position: relative; flex: 1; min-width: 0; height: 32px; overflow: hidden; }
+  /* redrawn in place once per sample (2 s): nothing animates in between, so the screen is idle */
+  #ra .m .sl { display: block; width: 100%; height: 100%; }
+  #ra .m .br { fill: var(--mc); stroke: none; }
+  #ra .m .br.up { opacity: .45; }
+  #ra .mb { flex: 1; min-width: 0; height: 32px; display: flex; background: var(--s2);
+            -webkit-mask: repeating-linear-gradient(90deg, #000 0 5px, transparent 5px 8px); mask: repeating-linear-gradient(90deg, #000 0 5px, transparent 5px 8px); }
+  #ra .mb i { height: 100%; background: var(--mc); }
+  #ra .mb i:nth-child(2) { opacity: .62; }
+  #ra .mb i:nth-child(3) { opacity: .34; }
+  #ra .m.net .k { display: none; }
+  #ra .m .nv { display: grid; grid-template-columns: auto auto; justify-content: start; gap: 4px 5px; font-size: .9em; }
+  #ra .nv b { font-weight: 600; }
+  #ra .nv em { font-style: normal; color: var(--mc); }
+  #ra .nv em + b + em { color: var(--mut); }
+
+  /* list: equal one-row blocks in a row-major grid, so opening one never makes others hop between columns */
+  #ra .sc { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; overflow-anchor: none; scrollbar-width: none; }
+  #ra .sc::-webkit-scrollbar { display: none; }
+  #ra .cols { --cc: 2; position: relative; display: grid; grid-template-columns: repeat(var(--cc), minmax(0, 1fr)); grid-auto-flow: row dense; gap: var(--gap); align-items: start; }
+  @media (min-width: 560px) { #ra .cols { --cc: 3; } }
+  @media (min-width: 2000px) { #ra .cols { --cc: 4; } }
+
+  /* one app: its icon at the left, its state and window count at the right. The app in front has the accent's tab on its left edge */
+  #ra .cd { position: relative; min-height: 78px; padding: 0 12px 0 16px; border-radius: var(--r); background: var(--s1); overflow: hidden;
+            display: flex; flex-direction: column; justify-content: center; transition: background-color .25s, opacity .25s; }
+  #ra .cd::before { content: ""; position: absolute; left: 0; top: 39px; width: 5px; height: 40px; margin-top: -20px; border-radius: 0 5px 5px 0; background: var(--lit); opacity: 0; transition: opacity .25s; }
+  #ra .cd.act { background: var(--s2); }
+  #ra .cd.act::before { opacity: 1; }
+  #ra .cd.hold { background: var(--s3); }
+  #ra .cd.dy { opacity: .38; }
+  #ra .cd.ex { padding-bottom: 8px; }
+  #ra .tp { display: flex; align-items: center; gap: 12px; height: 78px; flex: none; }
+  #ra .iw { position: relative; flex: none; }
+  #ra .ic { width: 52px; height: 52px; border-radius: 12px; display: grid; place-items: center; background: var(--s3); color: var(--hi); font-weight: 700; font-size: 1.4em; overflow: hidden; }
+  #ra .ic img { width: 100%; height: 100%; display: none; }
+  #ra .ic.has { background: none; }
+  #ra .ic.has img { display: block; }
+  #ra .ic.has span { display: none; }
+  #ra .cd.hid .ic { opacity: .4; }
+  #ra .in { position: absolute; right: -6px; bottom: -3px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 5px; display: grid; place-items: center;
+            background: var(--hi); color: #17120c; font-size: 11px; font-weight: 700; }
+  #ra .in:empty { display: none; }
+  #ra .st { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+  #ra .dt { display: flex; gap: 6px; flex: none; }
+  #ra .dt i { width: 9px; height: 9px; display: none; border-radius: 2px; }
+  #ra .dt .dh { height: 2px; background: var(--mut); } /* hidden: a dash */
+  #ra .dt .df { box-shadow: inset 0 0 0 2px var(--mut); }  /* full screen: a frame */
+  #ra .cd.hid .dh, #ra .cd.full .df { display: block; }
+  /* window count: tap to see this app's windows */
+  #ra .wc { height: 60px; display: flex; align-items: center; }
+  #ra .wc[hidden], #ra .cd.one .wc { display: none; }
+  #ra .wc span { min-width: 46px; height: 36px; padding: 0 8px 0 11px; border-radius: 8px; display: flex; align-items: center; justify-content: space-between; gap: 5px; background: var(--s2);
+                 color: var(--hi); font-weight: 600; font-variant-numeric: tabular-nums; transition: background-color .2s; }
+  #ra .cd.act .wc span { background: var(--s3); }
+  #ra .wc svg { width: 14px; height: 14px; color: var(--mut); transition: transform .25s; }
+  #ra .wc:active span { background: var(--s3); }
+  #ra .cd.ex .wc span { background: var(--acc); color: var(--ink); }
+  #ra .cd.ex .wc svg { transform: rotate(180deg); color: inherit; }
+
+  /* hold an app: its buttons cover the block, each owning a whole slice of it as its touch area; the square is only drawn */
+  #ra .bt { position: absolute; inset: 0; z-index: 3; display: flex; align-items: stretch; padding: 0 5px; background: var(--s2); opacity: 0; pointer-events: none; transition: opacity .14s; }
+  #ra .cd.tl .qa, #ra .cd.cf .qc { opacity: 1; pointer-events: auto; }
+  #ra .cd.cf .qa { display: none; }
+  #ra .b { position: relative; display: grid; place-items: center; color: var(--bc, var(--hi)); }
+  #ra .bt .b { flex: 1 1 0; min-width: 0; }
+  #ra .b::before { content: ""; position: absolute; left: 50%; top: 50%; width: 44px; height: 52px; max-width: calc(100% - 5px); transform: translate(-50%, -50%); border-radius: 8px; background: var(--bb, var(--s3)); }
+  #ra .b svg { position: relative; }
+  #ra .b:active::before { opacity: .6; }
+  #ra .b[data-a=focus], #ra .cd.pin .b[data-a=pin] { --bb: var(--acc); --bc: var(--ink); }
+  #ra .b[data-a=quit], #ra .b[data-a=wclose] { --bc: var(--red); }
+  #ra .b[data-a=qforce] { --bc: var(--warn); }
+  #ra .b[data-a=qyes], #ra .b[data-a=wyes] { --bb: var(--red); --bc: #17120c; }
+
+  /* its windows, one per row */
+  #ra .ps { display: none; flex-direction: column; gap: 4px; margin-left: -4px; }
+  #ra .cd.ex .ps { display: flex; }
+  #ra .cd.ex .ps:empty { display: none; }
+  #ra .pl { position: relative; overflow: hidden; display: flex; align-items: center; gap: 7px; width: 100%; height: 40px; min-width: 0; padding: 0 12px; border-radius: 7px; background: var(--s2); color: var(--tx);
+            font-size: .95em; touch-action: pan-x pan-y; transition: background-color .2s, color .2s, opacity .2s; }
+  #ra .cd.act .pl { background: var(--s3); }
+  #ra .pl .t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; position: relative; z-index: 1; }
+  #ra .pl .g { display: flex; gap: 4px; color: var(--mut); }
+  #ra .pl .g:empty { display: none; }
+  #ra .pl .g svg { width: 14px; height: 14px; }
+  #ra .pl.fr { color: var(--hi); font-weight: 600; }
+  #ra .cd.act .pl.fr { box-shadow: inset 4px 0 0 var(--lit); }
+  #ra .pl.aw { opacity: .55; }
+  #ra .pl.mn .t { color: var(--mut); }
+  #ra .pl.dy { opacity: .3; }
+  #ra .pl::after { content: ""; position: absolute; inset: 0; background: var(--acc); opacity: .3; transform: scaleX(0); transform-origin: left; pointer-events: none; }
+  #ra .pl.hold::after { transform: scaleX(1); transition: transform 330ms linear 120ms; }
+  #ra .pl.op { padding-right: 3px; opacity: 1; }
+  #ra .mu { display: flex; margin-left: 4px; animation: ra-in .16s ease-out; }
+  #ra .mu .b { width: 38px; height: 40px; }
+  #ra .mu .b::before { width: 34px; height: 34px; max-width: none; border-radius: 6px; background: var(--bb, var(--s1)); }
+  #ra .mu .b svg { width: 17px; height: 17px; }
+
+  /* pending: a slow pulse on the thing that was touched */
+  #ra .b.pd svg, #ra .pl.pd .t, #ra .cd.dy .tp { animation: ra-pd .9s ease-in-out infinite alternate; }
+  @keyframes ra-pd { to { opacity: .35; } }
+  @keyframes ra-in { from { opacity: 0; } }
+
+  #ra .em { display: none; flex: 1; place-content: center; justify-items: center; gap: 10px; color: var(--mut); font-size: .95em; }
+  #ra .em svg { width: 28px; height: 28px; }
+  #ra.empty .em { display: grid; }
+  #ra.empty .sc { display: none; }
+
+  @media (max-width: 760px) { #ra .wx .wt small { display: none; } #ra .hd { gap: 18px; } #ra .rs { gap: 12px; } }
+  @media (max-width: 560px) {
+    #ra .hd { flex-wrap: wrap; row-gap: 14px; padding: 2px 4px 14px; }
+    #ra .wx .wt small { display: block; }
+    #ra .rs { order: 4; flex: 1 1 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 12px 18px; }
+    #ra .cd { padding: 0 10px 0 13px; }
+  }
+  @media (prefers-reduced-motion: reduce) { #ra *, #ra *::after { transition: none !important; animation: none !important; } }
+</style>
+<div id="ra" class="cmp">
+  <div class="hd"><b class="n"></b><span class="l"></span><div class="wx" hidden><div class="ck"><b></b><small></small></div><div class="wi"></div><div class="wt"><b></b><small></small></div></div><div class="rs" hidden></div><span class="fz wait"><span></span><i></i></span><div class="b" data-a="mode"></div></div>
+  <div class="sc"><div class="cols"></div></div>
+  <div class="em"></div>
+</div>
+<script>
+(() => {
+  'use strict';
+  // Codes for MyDock on the Mac: (pid * 100 + slot) * 10 + action. slot 0 = the whole app; 9 alone = refresh now.
+  const FOCUS = 1, HIDE = 2, FULL = 3, CLOSE = 4, FORCE = 5, MINI = 6, PIN = 7;
+  const HOLD_MS = 450, OV_MS = 3500, CONF_MS = 3500, MENU_MS = 6000, OPEN_MS = 8000, STALE_MS = 45000, POLL_MS = 8000; // only to keep the Mac watcher going: it pushes changes itself
+  const RUN_GAP = 40;    // each action is its own request; a small gap keeps a double tap from piling up
+  const QUIET_MS = 2500; // no refresh poll right after an action: the Mac refreshes after it anyway, and a poll could displace it
+
+  const P = {
+    pin: '<path d="M12 17v5"/><path d="M9 10.8a2 2 0 0 1-1.1 1.8l-1.8.9A2 2 0 0 0 5 15.2V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.8a2 2 0 0 0-1.1-1.8l-1.8-.9A2 2 0 0 1 15 10.8V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>',
+    focus: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.5"/>',
+    eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+    eyeOff: '<path d="M3 3l18 18"/><path d="M10.6 5.1A10.9 10.9 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.2M6.6 6.6C3.9 8.4 2 12 2 12s3.5 7 10 7a10.5 10.5 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
+    full: '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>',
+    unfull: '<path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/>',
+    min: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+    x: '<path d="M18 6 6 18M6 6l12 12"/>',
+    power: '<path d="M12 3v9"/><path d="M18.4 6.6a9 9 0 1 1-12.8 0"/>',
+    zap: '<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>',
+    check: '<path d="M20 6 9 17l-5-5"/>',
+    back: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+    layers: '<path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/>',
+    more: '<path d="m6 9 6 6 6-6"/>',
+    expand: '<path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/>',
+    compact: '<path d="m7 20 5-5 5 5"/><path d="m7 4 5 5 5-5"/>',
+    mac: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/>',
+  };
+  const svg = (n) => '<svg viewBox="0 0 24 24">' + P[n] + '</svg>';
+  const btn = (a, n, c) => '<div class="b' + (c ? ' ' + c : '') + '" data-a="' + a + '">' + svg(n) + '</div>';
+
+  const R = document.getElementById('ra'), COLS = R.querySelector('.cols'), EM = R.querySelector('.em');
+  const N = R.querySelector('.n'), L = R.querySelector('.l'), FR = R.querySelector('.fz'), AGE = FR.firstChild, MODE = R.querySelector('[data-a=mode]');
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  const ease = 'cubic-bezier(.2,.75,.25,1)';
+
+  // One card and one pill, cloned as needed.
+  const TPL = document.createElement('div');
+  TPL.className = 'cd';
+  TPL.innerHTML = '<div class="tp"><div class="iw" role="img" data-a="icon"><div class="ic"><img alt="" decoding="async" draggable="false"><span></span></div><b class="in"></b></div>' +
+    '<div class="st"><span class="dt"><i class="da"></i><i class="dh"></i><i class="df"></i></span>' +
+    '<div class="wc" data-a="wins" hidden><span><b></b>' + svg('more') + '</span></div></div>' +
+    '<div class="bt qa">' + btn('pin', 'pin') + btn('focus', 'focus') + btn('vis', 'eyeOff') + btn('full', 'full') + btn('quit', 'power') + '</div>' +
+    '<div class="bt qc">' + btn('qback', 'back') + btn('qforce', 'zap', 'warn') + btn('qyes', 'check', 'yes') + '</div></div><div class="ps"></div>';
+  const PTPL = document.createElement('div');
+  PTPL.className = 'pl';
+  PTPL.innerHTML = '<span class="g"></span><span class="t"></span>';
+
+  // ---------- state ----------
+  let raw = null;                             // the list as the Mac last sent it (adopted)
+  let have = 'wait';                          // wait | off (no list from the Mac yet) | ok
+  let pend = null;                            // a newer list, held back while a finger is on a card
+  let lastIn = '', inRef = null;              // signature / reference of the newest list received
+  let icons = {}, iconSig = '';
+  let at = 0, seenAt = 0;
+  let byPid = new Map();
+  const ov = new Map();                       // optimistic overrides: "pid:slot:group" -> {pid, slot, g, v, t, ...}
+  const cards = new Map();                    // pid -> {el, sig, ico, ...}
+  let order = [];                             // cards in DOM order
+  let tools = null, swallow = 0; // the card whose buttons are up {pid,t}; a click to ignore after a hold
+  const TOOLS_MS = 5000;
+  let conf = null, menu = null, press = null; // quit confirm {pid,t}; pill menu {pid,slot,cf,t}; finger down {el,pid,slot,...}
+  let first = true, expT = 0, emKind = null;
+  let expanded = false;                       // every card shows its pills (header toggle); compact by default
+  let openPid = null, openT = 0, morphT = 0;  // compact mode: the one card opened from its window count
+
+  const locked = () => !!(press || menu || conf || tools);
+  const isOpen = (pid) => expanded || openPid === pid;
+  const setText = (n, s) => { if (n.textContent !== s) n.textContent = s; };
+  const setIco = (b, n) => { if (b._i !== n) { b._i = n; b.innerHTML = svg(n); } };
+  const isFull = (x) => x === true;
+
+  // ---------- sending: spaced out, and a refresh poll never displaces an action ----------
+  const Q = [];
+  let qT = 0, lastRun = -1e9, lastAct = -1e9;
+  function send(c) {
+    const now = performance.now();
+    if (c === 9) { if (Q.length || now - lastAct < QUIET_MS) return; }
+    else { lastAct = now; const i = Q.indexOf(9); if (i >= 0) Q.splice(i, 1); }
+    Q.push(c); pump();
+  }
+  // Only actions need spacing from each other: an action right after a
+  // refresh poll goes at once, and if it displaces the poll, the Mac refreshes after the action anyway.
+  let lastActRun = -1e9;
+  function pump() {
+    if (qT || !Q.length) return;
+    const isAct = Q[0] !== 9;
+    const wait = (isAct ? lastActRun : lastRun) + RUN_GAP - performance.now();
+    if (wait > 0) { qT = setTimeout(() => { qT = 0; pump(); }, wait); return; }
+    lastRun = performance.now();
+    if (isAct) lastActRun = lastRun;
+    const c = Q.shift();
+    try { mydock.act('apps', c); } catch (e) {}
+    if (Q.length) pump();
+  }
+  const code = (pid, slot, action) => (pid * 100 + slot) * 10 + action;
+
+  // ---------- optimistic overrides ----------
+  function setOv(pid, slot, g, o) { ov.set(pid + ':' + slot + ':' + g, Object.assign({ pid, slot, g, t: Date.now() }, o)); }
+  function findWin(a, o) {
+    const ws = a.windows || [];
+    const w = ws.find((x) => x.slot === o.slot);
+    if (w && w.title === o.title) return w;
+    return ws.find((x) => x.title === o.title) || null;
+  }
+  function confirmed(o, a) {
+    if (o.slot) {
+      const w = findWin(a, o);
+      if (o.g === 'close') return !w || (a.windows || []).length < o.n;
+      if (!w) return true;
+      if (o.g === 'full') return w.full === o.v;
+      return o.v === 'min' ? w.min === true : (w.front === true && a.active === true);
+    }
+    if (o.g === 'vis') return o.v === 'hide' ? a.hidden === true : (a.active === true && !a.hidden);
+    if (o.g === 'full') return isFull(a.fullscreen) === o.v;
+    if (o.g === 'pin') return !!a.pinned === o.v;
+    return false; // quit: only the app going away confirms it
+  }
+  function prune() {
+    const now = Date.now(), live = new Map(raw ? raw.map((a) => [a.pid, a]) : []);
+    for (const [k, o] of ov) { const a = live.get(o.pid); if (now - o.t > OV_MS || !a || confirmed(o, a)) ov.delete(k); }
+    if (conf && !live.has(conf.pid)) conf = null;
+    if (menu && !live.has(menu.pid)) menu = null;
+    if (openPid !== null && !live.has(openPid)) openPid = null;
+  }
+
+  // The list as it should look: the Mac's data with the pending taps applied on top.
+  function derive() {
+    if (!raw) return [];
+    if (!ov.size) return raw;
+    const list = raw.map((a) => Object.assign({}, a, { windows: (a.windows || []).map((w) => Object.assign({}, w)) }));
+    const m = new Map(list.map((a) => [a.pid, a]));
+    const toFront = (a) => { for (const x of list) x.active = x === a; a.hidden = false; };
+    let resort = false;
+    for (const o of [...ov.values()].sort((x, y) => x.t - y.t)) {
+      const a = m.get(o.pid);
+      if (!a) continue;
+      if (o.slot) {
+        const w = findWin(a, o);
+        if (!w) continue;
+        w._p = 1;
+        if (o.g === 'close') w._dy = 1;
+        else if (o.g === 'full') w.full = o.v;
+        else if (o.v === 'min') { w.min = true; w.front = false; }
+        else { for (const x of a.windows) x.front = x === w; w.min = false; w.here = true; toFront(a); resort = true; }
+        continue;
+      }
+      (a._p || (a._p = [])).push(o.b);
+      if (o.g === 'quit') a._dy = 1;
+      else if (o.g === 'full') a.fullscreen = o.v;
+      else if (o.g === 'vis') { if (o.v === 'hide') { a.hidden = true; a.active = false; } else toFront(a); resort = true; }
+      else if (o.g === 'pin') { a.pinned = o.v ? (a.pinned || Math.max(0, ...list.map((x) => x.pinned || 0)) + 1) : 0; resort = true; }
+    }
+    // the Mac's own order: pinned (in pin order), then the app in front, then by name
+    if (resort) list.sort((x, y) => ((x.pinned || 1e9) - (y.pinned || 1e9)) || ((y.active ? 1 : 0) - (x.active ? 1 : 0)) ||
+      String(x.name).localeCompare(String(y.name)) || x.pid - y.pid);
+    return list;
+  }
+
+  // ---------- drawing ----------
+  // "file.ts — project" (VS Code) shows as "project"; anything else as it is.
+  function label(t, slot) {
+    t = String(t || '').trim();
+    const i = t.lastIndexOf(' — '), tail = i >= 0 ? t.slice(i + 3).trim() : '';
+    return tail || t || 'Window ' + slot;
+  }
+
+  function makeCard(a) {
+    const el = TPL.cloneNode(true);
+    el.dataset.p = a.pid;
+    const iw = el.firstChild.firstChild, ic = iw.firstChild, wc = el.querySelector('.wc'), qa = el.querySelector('.qa').children;
+    return { el, sig: null, ico: null, iw, ic, img: ic.firstChild, lt: ic.lastChild, inst: iw.lastChild, name: null, wc, wn: wc.querySelector('b'),
+             bPin: qa[0], bFocus: qa[1], bVis: qa[2], bFull: qa[3], ps: el.lastChild, pills: new Map(), fresh: true, open: false,
+             anim: null, clipA: null, psA: null };
+  }
+
+  function updateCard(e, a, ico) {
+    const cls = 'cd' + (a.active ? ' act' : '') + (a.hidden ? ' hid' : '') + (isFull(a.fullscreen) ? ' full' : '') + (a.pinned ? ' pin' : '') +
+                (a._dy ? ' dy' : '') + (conf && conf.pid === a.pid ? ' cf' : '') + (tools && tools.pid === a.pid ? ' tl' : '') + (press && press.card && press.pid === a.pid && !press.held ? ' hold' : '') + (isOpen(a.pid) ? ' ex' : '') +
+                ((Array.isArray(a.windows) ? a.windows.length : 0) < 2 ? ' one' : '');
+    if (e.el.className !== cls) e.el.className = cls;
+    if (e.ico !== ico) { e.ico = ico; if (ico) e.img.src = ico; e.ic.classList.toggle('has', !!ico); }
+    e.open = isOpen(a.pid);
+    // no names on screen: the icon carries who it is, the name stays for screen readers
+    const name = String(a.name || '?') + (a.instance ? ' #' + a.instance : '');
+    if (e.name !== name) { e.name = name; e.iw.title = name; e.iw.setAttribute('aria-label', name); }
+    setText(e.lt, name.trim().charAt(0).toUpperCase());
+    setText(e.inst, a.instance ? String(a.instance) : '');
+    const nw = Array.isArray(a.windows) ? a.windows.length : 0;
+    e.wc.hidden = !nw;
+    setText(e.wn, String(nw));
+    setIco(e.bVis, a.hidden ? 'eye' : 'eyeOff');
+    setIco(e.bFull, isFull(a.fullscreen) ? 'unfull' : 'full');
+    const p = a._p || [];
+    e.bPin.classList.toggle('pd', p.includes('pin'));
+    e.bFocus.classList.toggle('pd', p.includes('focus'));
+    e.bVis.classList.toggle('pd', p.includes('vis'));
+    e.bFull.classList.toggle('pd', p.includes('full'));
+    updatePills(e, a);
+  }
+
+  function updatePills(e, a) {
+    const ws = Array.isArray(a.windows) ? a.windows : [], seen = new Set();
+    let ref = e.ps.firstChild;
+    for (const w of ws) {
+      let p = e.pills.get(w.slot);
+      if (!p) {
+        p = { el: PTPL.cloneNode(true), sig: null, g: '' };
+        p.el.dataset.s = w.slot;
+        e.pills.set(w.slot, p);
+        if (!e.fresh && !motion.matches) p.el.animate({ opacity: [0, 1] }, { duration: 180 });
+      }
+      seen.add(w.slot);
+      const mo = menu && menu.pid === a.pid && menu.slot === w.slot ? (menu.cf ? 2 : 1) : 0;
+      const sig = w.title + '\u0001' + w.front + w.here + w.min + w.full + (w._p ? 1 : 0) + (w._dy ? 1 : 0) + mo;
+      if (p.sig !== sig) { p.sig = sig; updatePill(p, w, mo); }
+      if (p.el === ref) ref = ref.nextSibling; else e.ps.insertBefore(p.el, ref);
+    }
+    for (const [s, p] of e.pills) if (!seen.has(s)) { p.el.remove(); e.pills.delete(s); }
+  }
+
+  function updatePill(p, w, mo) {
+    const el = p.el;
+    el.className = 'pl' + (w.front ? ' fr' : '') + (w.here === false ? ' aw' : '') + (w.min ? ' mn' : '') + (w._p ? ' pd' : '') +
+                   (w._dy ? ' dy' : '') + (mo ? ' op' : '') + (press && press.el === el ? ' hold' : '');
+    setText(el.children[1], label(w.title, w.slot));
+    const g = (w.here === false ? 'a' : '') + (w.min ? 'm' : '') + (w.full ? 'f' : '');
+    if (p.g !== g) { p.g = g; el.firstChild.innerHTML = (g.includes('a') ? svg('layers') : '') + (g.includes('m') ? svg('min') : '') + (g.includes('f') ? svg('full') : ''); }
+    const mu = el.children[2], want = mo === 2 ? 'c' : mo === 1 ? (w.full ? 'u' : 'f') : '';
+    if (!want) { if (mu) mu.remove(); return; }
+    if (mu && mu._k === want) return;
+    const box = mu || el.appendChild(document.createElement('span'));
+    box.className = 'mu'; box._k = want;
+    box.innerHTML = want === 'c' ? btn('wback', 'back') + btn('wyes', 'check', 'yes')
+                                 : btn('wfull', want === 'u' ? 'unfull' : 'full') + btn('wmin', 'min') + btn('wclose', 'x', 'warn');
+  }
+
+  // A card that goes away fades out where it was, out of the flow, while the rest slide into place.
+  function leave(e, r, c) {
+    const el = e.el;
+    if (e.anim) e.anim.cancel();
+    if (!r || motion.matches) { el.remove(); return; }
+    el._g = 1;
+    el.style.cssText = 'position:absolute;margin:0;pointer-events:none;left:' + (r.left - c.left) + 'px;top:' + (r.top - c.top) + 'px;width:' + r.width + 'px';
+    el.animate({ opacity: [1, 0], transform: ['none', 'scale(.94)'] }, { duration: 200, easing: 'ease-in', fill: 'forwards' }).onfinish = () => el.remove();
+    setTimeout(() => el.remove(), 400); // in case no frame runs (page in the background)
+  }
+
+  function render() {
+    const v = derive();
+    byPid = new Map(v.map((a) => [a.pid, a]));
+
+    // header and empty state
+    const kind = have === 'ok' ? (v.length ? '' : 'none') : have;
+    setText(N, have === 'ok' ? String(v.length) : '');
+    setText(L, have === 'ok' ? (v.length === 1 ? 'app' : 'apps') : '');
+    if (kind !== emKind) {
+      emKind = kind;
+      R.classList.toggle('empty', !!kind);
+      EM.innerHTML = kind ? svg('mac') + '<span>' + (kind === 'none' ? 'No apps' : kind === 'off' ? 'MyDock is not running on the __KIND__' : 'Waiting for the __KIND__') + '</span>' : '';
+    }
+
+    // find what changed before touching the DOM, so the FLIP "first" positions can still be read
+    const jobs = [];
+    let dirty = v.length !== order.length;
+    for (let i = 0; i < v.length; i++) {
+      const a = v[i], ico = icons[a.key] || '';
+      const sig = JSON.stringify(a) + (conf && conf.pid === a.pid ? '|c' : '') + (menu && menu.pid === a.pid ? '|m' + menu.slot + menu.cf : '') +
+                  (isOpen(a.pid) ? '|x' : '') + (tools && tools.pid === a.pid ? '|t' : '') + (press && press.card && press.pid === a.pid && !press.held ? '|h' : '');
+      const e = cards.get(a.pid);
+      const up = !e || e.sig !== sig || e.ico !== ico;
+      jobs.push({ a, ico, sig, e, up, isNew: !e, wasOpen: !!(e && e.open) });
+      if (up || order[i] !== e) dirty = true;
+    }
+    if (!dirty) return;
+
+    const animate = !first && !motion.matches;
+    const firstR = new Map();
+    let cr = null;
+    if (animate) { cr = COLS.getBoundingClientRect(); for (const e of order) firstR.set(e, e.el.getBoundingClientRect()); }
+
+    const keep = new Set();
+    for (const j of jobs) {
+      if (!j.e) { j.e = makeCard(j.a); cards.set(j.a.pid, j.e); }
+      keep.add(j.e);
+      if (j.up) { j.e.sig = j.sig; updateCard(j.e, j.a, j.ico); j.e.fresh = false; }
+    }
+    for (const e of order) if (!keep.has(e)) { cards.delete(+e.el.dataset.p); leave(e, firstR.get(e), cr); }
+
+    // put the cards in order with as few DOM moves as possible
+    let ref = COLS.firstChild;
+    for (const j of jobs) {
+      while (ref && ref._g) ref = ref.nextSibling;
+      if (j.e.el === ref) ref = ref.nextSibling; else COLS.insertBefore(j.e.el, ref);
+    }
+    order = jobs.map((j) => j.e);
+
+    if (animate) {
+      for (const e of order) stopAnims(e);
+      for (const j of jobs) {
+        const e = j.e;
+        if (j.isNew) { e.anim = e.el.animate({ opacity: [0, 1], transform: ['scale(.96)', 'none'] }, { duration: 240, easing: ease }); continue; }
+        const f = firstR.get(e);
+        if (!f) continue;
+        const l = e.el.getBoundingClientRect(), dx = f.left - l.left, dy = f.top - l.top, grow = l.height - f.height;
+        const kf = {};
+        if (Math.abs(dx) >= 1 || Math.abs(dy) >= 1) kf.transform = ['translate(' + dx + 'px,' + dy + 'px)', 'none'];
+        // a card that got taller is uncovered from its old height down (it is already at its new size, so nothing reflows mid-way)
+        if (grow > 1) kf.clipPath = ['inset(0 0 ' + grow + 'px 0 round 18px)', 'inset(0 0 0 0 round 18px)'];
+        if (kf.transform || kf.clipPath) e.anim = e.el.animate(kf, { duration: 320, easing: ease });
+        if (e.open && !j.wasOpen) e.psA = e.ps.animate({ opacity: [0, 1] }, { duration: 260, delay: 60, easing: 'ease-out', fill: 'backwards' });
+      }
+    }
+    first = false;
+  }
+
+  function stopAnims(e) {
+    if (e.anim) { e.anim.cancel(); e.anim = null; }
+    if (e.clipA) { e.clipA.cancel(); e.clipA = null; }
+    if (e.psA) { e.psA.cancel(); e.psA = null; }
+  }
+
+  // Open or close cards' pills. Opening snaps to the new layout and animates from the old one (FLIP + an uncovering clip);
+  // closing first covers the pills on the cards that close, then snaps and slides the rest into place.
+  function morph(change) {
+    const was = new Map(order.map((e) => [e, e.open]));
+    change();
+    MODE.innerHTML = svg(expanded ? 'compact' : 'expand');
+    R.classList.toggle('cmp', !expanded);
+    const closing = first || motion.matches ? [] : order.filter((e) => was.get(e) && !isOpen(+e.el.dataset.p) && e.ps.offsetHeight);
+    if (!closing.length) { settle(); return; }
+    for (const e of closing) {
+      stopAnims(e);
+      const h = e.ps.offsetHeight;
+      e.clipA = e.el.animate({ clipPath: ['inset(0 0 0 0 round 18px)', 'inset(0 0 ' + h + 'px 0 round 18px)'] }, { duration: 170, easing: 'ease-in', fill: 'forwards' });
+      e.psA = e.ps.animate({ opacity: [1, 0] }, { duration: 140, fill: 'forwards' });
+    }
+    clearTimeout(morphT);
+    morphT = setTimeout(() => {
+      morphT = 0;
+      settle();
+      for (const e of closing) { if (e.clipA) { e.clipA.cancel(); e.clipA = null; } if (e.psA) { e.psA.cancel(); e.psA = null; } }
+    }, 170);
+  }
+
+  // ---------- timers: overrides, the quit confirm and the pill menu run out on their own ----------
+  function schedule() {
+    clearTimeout(expT); expT = 0;
+    let next = Infinity;
+    for (const o of ov.values()) next = Math.min(next, o.t + OV_MS);
+    if (conf) next = Math.min(next, conf.t + CONF_MS);
+    if (menu) next = Math.min(next, menu.t + MENU_MS);
+    if (tools) next = Math.min(next, tools.t + TOOLS_MS);
+    if (openPid !== null) next = Math.min(next, openT + OPEN_MS);
+    if (next < Infinity) expT = setTimeout(sweep, Math.max(50, next - Date.now() + 20));
+  }
+  function sweep() {
+    const now = Date.now();
+    for (const [k, o] of ov) if (now - o.t > OV_MS) ov.delete(k);
+    if (conf && now - conf.t > CONF_MS) conf = null;
+    if (menu && now - menu.t > MENU_MS && !press) menu = null;
+    if (tools && now - tools.t > TOOLS_MS && !(press && press.pid === tools.pid)) tools = null;
+    if (openPid !== null && now - openT > OPEN_MS) {
+      // still in use (a finger or its menu on it): give it more time
+      if ((press && press.pid === openPid) || (menu && menu.pid === openPid)) openT = now;
+      else { morph(() => { openPid = null; }); return; }
+    }
+    settle();
+  }
+  // Take in a held-back list once nothing is under a finger, then draw.
+  function settle() {
+    if (pend && !locked()) {
+      const p = pend; pend = null;
+      if (p.off) { have = 'off'; raw = null; } else { have = 'ok'; raw = p.apps; }
+      prune();
+    }
+    render();
+    schedule();
+  }
+
+  // ---------- whole-Mac usage ----------
+  // One column per sample, the newest at the right. It is redrawn once per sample and never animated: a slide would keep
+  // the phone drawing frames for most of every 2 s.
+  const RS = R.querySelector('.rs'), NB = 28, hist = { cpu: [], gpu: [], rx: [], tx: [] };
+  let statAt = 0, statSeen = 0;
+  const meter = (k, label, body) => {
+    const m = document.createElement('div');
+    m.className = 'm ' + k;
+    m.innerHTML = '<div class="t"><span class="k">' + label + '</span><b class="v"></b></div>' + body;
+    RS.appendChild(m);
+    return { el: m, v: m.querySelector('.v'), svg: m.querySelector('.sp'), s: '' };
+  };
+  const cols = (two) => '<div class="sp"><svg class="sl"><path class="br"/>' + (two ? '<path class="br up"/>' : '') + '</svg></div>';
+  const SM = { cpu: meter('cpu', 'CPU', cols()), gpu: meter('gpu', 'GPU', cols()),
+               mem: meter('mem', 'Memory', '<div class="mb"><i></i><i></i><i></i></div>'), net: meter('net', 'Network', cols(true)) };
+  for (const k of ['cpu', 'gpu', 'net']) SM[k].br = [...SM[k].svg.querySelectorAll('.br')];
+  SM.mem.segs = [...SM.mem.el.querySelectorAll('.mb i')];
+  SM.net.v.classList.add('nv');
+  SM.net.v.innerHTML = '<em>↓</em><b></b><em>↑</em><b></b>';
+  SM.net.rxT = SM.net.v.children[1]; SM.net.txT = SM.net.v.children[3];
+  // the last n values of h as columns of one path, ending at x = W: they stand on (dir 1) or hang from (dir -1) the line y = base,
+  // a full one being `room` high; a quiet moment still leaves a sliver, so the row reads as a chart
+  const bars = (h, top, n, W, base, room, dir) => {
+    const st = W / n, w = st * .62, a = h.slice(-n);
+    return a.map((v, i) => 'M' + (W - (a.length - i) * st + st - w).toFixed(2) + ' ' + base + 'h' + w.toFixed(2) + 'v' + (-dir * room * Math.max(.06, Math.min(1, v / top))).toFixed(2) + 'h-' + w.toFixed(2) + 'z').join('');
+  };
+  // series: arrays of numbers (same length); top: the value drawn at the top edge
+  let lastStat = null, reT = 0;
+  addEventListener('resize', () => {
+    for (const k of ['cpu', 'gpu', 'net']) SM[k].W = 0;
+    // the meters change width when the phone turns: redraw once the new layout is there
+    cancelAnimationFrame(reT);
+    reT = requestAnimationFrame(() => { if (lastStat && shown && !statPend) drawStats(lastStat); });
+  });
+  function plot(m, series, top) {
+    if (!m.W) { m.W = m.svg.clientWidth || 90; m.H = m.svg.clientHeight || 32; }
+    const n = Math.max(4, Math.min(NB, Math.floor(m.W / 6))), two = series.length > 1, mid = two ? Math.round(m.H * .6) : m.H;
+    // download stands up, upload hangs under it
+    m.br[0].setAttribute('d', bars(series[0], top, n, m.W, two ? mid - 1 : mid, two ? mid - 1 : mid, 1));
+    if (two) m.br[1].setAttribute('d', bars(series[1], top, n, m.W, mid + 1, m.H - mid - 1, -1));
+  }
+  // bytes per second, short: 850K, 1.2M, 12M
+  const rate = (b) => { if (b == null) return '–'; const [x, u] = b >= 1e9 ? [b / 1e9, 'G'] : b >= 1e6 ? [b / 1e6, 'M'] : [b / 1e3, 'K']; return (x < 9.95 ? x.toFixed(1) : Math.round(x)) + u; };
+  const setCls = (el, c) => { if (el.classList.contains('none')) c += ' none'; if (el.className !== c) el.className = c; };
+  const lvl = (v) => (v >= 90 ? ' c' : v >= 70 ? ' w' : '');
+  function drawStats(d) {
+    lastStat = d;
+    for (const k of ['cpu', 'gpu']) {
+      const m = SM[k], v = d[k];
+      m.el.hidden = v == null;
+      if (v == null) continue;
+      const h = hist[k], peak = Math.max(...h);
+      plot(m, [h], peak <= 22 ? 25 : peak <= 45 ? 50 : 100); // a calm Mac still shows readable columns
+      const cls = 'm ' + k + lvl(v);
+      setCls(m.el, cls);
+      setText(m.v, v + '%');
+      m.el.title = k.toUpperCase() + ' ' + v + '%';
+    }
+    // network: both on the busiest second in view (at least 256 KB/s)
+    if (hist.rx.length) plot(SM.net, [hist.rx, hist.tx], Math.max(256e3, ...hist.rx, ...hist.tx) * 1.08);
+    setText(SM.net.rxT, rate(d.rx)); setText(SM.net.txT, rate(d.tx));
+    SM.net.el.title = 'Network: down ' + rate(d.rx) + 'B/s, up ' + rate(d.tx) + 'B/s';
+    const mm = SM.mem, used = d.ma + d.mw + d.mc, tot = d.mt || 1;
+    [d.ma, d.mw, d.mc].forEach((x, i) => { const w = Math.round(Math.min(100, x / tot * 100)) + '%'; if (mm.segs[i]._w !== w) { mm.segs[i]._w = w; mm.segs[i].style.width = w; } });
+    const cls = 'm mem' + (d.pr >= 4 ? ' c' : d.pr >= 2 ? ' w' : '');
+    setCls(mm.el, cls);
+    const s = used.toFixed(used < 10 ? 1 : 0) + '<small>/' + d.mt + 'G</small>';
+    if (mm.s !== s) { mm.s = s; mm.v.innerHTML = s; }
+    mm.el.title = 'Memory ' + used.toFixed(1) + ' of ' + d.mt + ' GB: app ' + d.ma + ', wired ' + d.mw + ', compressed ' + d.mc + (d.sw ? '; swap ' + d.sw + ' GB' : '');
+  }
+  const keep = (a, v) => { a.push(v); if (a.length > NB + 1) a.shift(); };
+  let quietN = 0;
+  function takeStats(it) {
+    const d = it && it.data;
+    if (!d || !d.at) { RS.hidden = true; return; }
+    if (d.at !== statAt) {
+      statSeen = statSeen ? Date.now() : Date.now() - Math.min(Math.max(0, Date.now() - d.at), 36e5);
+      statAt = d.at;
+      for (const k of ['cpu', 'gpu']) if (d[k] != null) keep(hist[k], d[k]);
+      if (d.rx != null && d.tx != null) { keep(hist.rx, d.rx); keep(hist.tx, d.tx); }
+      RS.hidden = false;
+      statPend = d;
+    }
+    // nothing to see (another page, or the Mac's lock cover over everything): draw when it can be seen again
+    if (!statPend || !shown || (mydock.covered && mydock.covered())) return;
+    // dimmed after a while untouched, or night brightness: the graphs hardly show, so draw every third sample (6 s)
+    if (mydock.quiet && mydock.quiet() && ++quietN % 3) return;
+    const x = statPend; statPend = null;
+    drawStats(x);
+  }
+  let statPend = null;
+
+  // ---------- what the person chose to see here (Customise) ----------
+  let opt = { meters: ['cpu', 'gpu', 'mem', 'net'], stats: true, weather: true, clock: true };
+  mydock.on('config', (c) => {
+    opt = Object.assign({}, opt, c.apps || {});
+    RS.classList.toggle('none', opt.stats === false || !opt.meters.length);
+    for (const k in SM) SM[k].el.classList.toggle('none', !opt.meters.includes(k));
+    WX.classList.toggle('now', opt.weather === false);
+    WX.classList.toggle('noc', opt.clock === false);
+    R.querySelector('.hd').classList.toggle('none', (opt.stats === false || !opt.meters.length) && opt.weather === false && opt.clock === false);
+    for (const k of ['cpu', 'gpu', 'net']) SM[k].W = 0; // fewer meters are wider
+    if (lastStat && shown) requestAnimationFrame(() => drawStats(lastStat));
+  });
+
+  // ---------- clock and weather ----------
+  const WX = R.querySelector('.wx'), WXI = WX.querySelector('.wi'), WXT = WX.querySelector('.wt b'), WXS = WX.querySelector('.wt small'),
+        CKT = WX.querySelector('.ck b'), CKD = WX.querySelector('.ck small');
+  let wxAt = 0, wxPlace = '', wxIcon = '';
+  const SUN = '#f4c66a', CLOUD = '#cfc8bd', RAIN = '#7db4ff', BOLT = '#f4c66a';
+  const cloudPath = (x, y, s, fill) => '<path transform="translate(' + x + ' ' + y + ') scale(' + s + ')" d="M7 19h10.5a4.5 4.5 0 0 0 .6-8.96A6 6 0 0 0 6.6 9.5 4.75 4.75 0 0 0 7 19z" fill="' + fill + '" stroke="' + CLOUD + '" stroke-width="1.5" stroke-linejoin="round"/>';
+  const sun = (cx, cy, r) => '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="' + SUN + '"/>' +
+    [0, 45, 90, 135, 180, 225, 270, 315].map((a) => { const c = Math.cos(a * Math.PI / 180), s = Math.sin(a * Math.PI / 180);
+      return '<line x1="' + (cx + c * (r + 2.2)).toFixed(1) + '" y1="' + (cy + s * (r + 2.2)).toFixed(1) + '" x2="' + (cx + c * (r + 4.4)).toFixed(1) + '" y2="' + (cy + s * (r + 4.4)).toFixed(1) + '" stroke="' + SUN + '" stroke-width="1.6" stroke-linecap="round"/>'; }).join('');
+  const moon = (cx, cy, r) => '<path d="M' + (cx + r * .35) + ' ' + (cy - r) + 'a' + r + ' ' + r + ' 0 1 0 ' + (r * .65) + ' ' + (r * 1.55) + 'A' + (r * .8) + ' ' + (r * .8) + ' 0 0 1 ' + (cx + r * .35) + ' ' + (cy - r) + 'z" fill="#d9dcf5"/>';
+  const drops = (n, col, snow) => Array.from({ length: n }, (_, i) => snow
+    ? '<circle cx="' + (9 + i * 4) + '" cy="' + (22 + (i % 2) * 2) + '" r="1.3" fill="#e6ecf5"/>'
+    : '<line x1="' + (10 + i * 4) + '" y1="21" x2="' + (8.8 + i * 4) + '" y2="24.5" stroke="' + col + '" stroke-width="1.6" stroke-linecap="round"/>').join('');
+  function wxSvg(code, day) {
+    const orb = day ? sun(9, 9, 4) : moon(8, 8, 4.5);
+    let g;
+    if (code === 0) g = day ? sun(14, 14, 6) : moon(13, 13, 7.5);
+    else if (code <= 2) g = orb + cloudPath(4, 4, 1, '#3b3732');
+    else if (code === 3) g = cloudPath(1, 2, 1.15, '#3b3732');
+    else if (code === 45 || code === 48) g = cloudPath(1, -1, 1.1, '#3b3732') + '<line x1="5" y1="22" x2="23" y2="22" stroke="' + CLOUD + '" stroke-width="1.5" stroke-linecap="round" opacity=".6"/><line x1="8" y1="25.5" x2="20" y2="25.5" stroke="' + CLOUD + '" stroke-width="1.5" stroke-linecap="round" opacity=".4"/>';
+    else if ((code >= 71 && code <= 77) || code === 85 || code === 86) g = cloudPath(1, -2, 1.1, '#3b3732') + drops(3, '', true);
+    else if (code >= 95) g = cloudPath(1, -2, 1.1, '#3b3732') + '<path d="M14.5 18.5l-2.5 4h3l-2 4" fill="none" stroke="' + BOLT + '" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>';
+    else g = cloudPath(1, -2, 1.1, '#3b3732') + drops(code >= 61 && code !== 51 ? 4 : 3, RAIN);
+    return '<svg viewBox="0 0 28 28">' + g + '</svg>';
+  }
+  const WX_TEXT = (c) => c === 0 ? 'Clear' : c <= 2 ? 'Partly cloudy' : c === 3 ? 'Overcast' : c <= 48 ? 'Fog' : c <= 57 ? 'Drizzle' : c <= 67 ? 'Rain' : c <= 77 ? 'Snow' : c <= 82 ? 'Showers' : c <= 86 ? 'Snow showers' : 'Thunderstorm';
+  function tickClock() {
+    const d = new Date();
+    setText(CKT, d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M$/i, ''));
+    setText(CKD, d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' }));
+  }
+  function takeWeather(it) {
+    const d = it && it.data;
+    WX.hidden = false;
+    WXI.hidden = WX.querySelector('.wt').hidden = !(d && d.at && Date.now() - d.at < 3 * 3600e3);
+    if (!d || !d.at || d.at === wxAt) return;
+    wxAt = d.at;
+    const ic = d.code + '/' + d.day;
+    if (ic !== wxIcon) { wxIcon = ic; WXI.innerHTML = wxSvg(d.code, d.day); }
+    setText(WXT, d.t + '°');
+    const esc = (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+    const s = (d.place ? esc(d.place) + '<em>·</em>' : '') + 'H' + d.hi + '° L' + d.lo + '°';
+    if (s !== wxPlace) { wxPlace = s; WXS.innerHTML = s; }
+    WX.title = WX_TEXT(d.code) + ', ' + d.t + '° (feels ' + d.feels + '°)' + (d.place ? ' in ' + d.place : '') + (d.src === 'phone' ? ', from the phone’s location' : '');
+  }
+  Object.assign(mydock.ui, { bars, rate, wxSvg, wxText: WX_TEXT }); // the tiles on the person's own pages draw with these too
+  (function minute() { tickClock(); setTimeout(minute, 60000 - (Date.now() % 60000) + 50); })();
+
+  // ---------- freshness dot ----------
+  function fresh() {
+    let st = have, txt = '';
+    if (st === 'ok' && seenAt) {
+      const age = Date.now() - seenAt;
+      if (age > STALE_MS) { st = 'stale'; txt = age < 3600e3 ? Math.max(1, Math.round(age / 60e3)) + 'm' : Math.round(age / 3600e3) + 'h'; }
+    }
+    if (FR.className !== 'fz ' + st) FR.className = 'fz ' + st;
+    setText(AGE, txt);
+    RS.classList.toggle('stale', !!statSeen && Date.now() - statSeen > 15000);
+  }
+
+  // ---------- data in ----------
+  mydock.on('push', (p) => {
+    p = p || {};
+    takeStats(p['running-apps-stats']);
+    takeWeather(p['running-apps-weather']);
+    // each app's icon is a small file on the Mac, named in the list
+    const ii = {};
+    const ral = p['running-apps'] && p['running-apps'].data && p['running-apps'].data.apps;
+    if (Array.isArray(ral)) for (const a of ral) if (a.icon) ii[a.key] = a.icon;
+    let iconsChanged = false;
+    if (ii && typeof ii === 'object' && ii !== icons) {
+      const s = Object.keys(ii).map((k) => k + ':' + String(ii[k]).length).join('|');
+      if (s !== iconSig) { iconSig = s; iconsChanged = true; }
+      icons = ii;
+    }
+    const it = p['running-apps'], d = it && it.data;
+    let incoming = null;
+    if (!d || !Array.isArray(d.apps)) {
+      inRef = null;
+      if (lastIn !== '-') { lastIn = '-'; incoming = { off: true }; }
+    } else {
+      const t = +d.at || +it.at || 0;
+      if (t && t !== at) {
+        // the first one may be an old push replayed, so its age comes from the clocks; after that, a new "at" means it just came
+        seenAt = seenAt ? Date.now() : Date.now() - Math.min(Math.max(0, Date.now() - t), 36e5);
+        at = t;
+      }
+      if (d.apps !== inRef) {
+        inRef = d.apps;
+        const s = JSON.stringify(d.apps);
+        if (s !== lastIn) { lastIn = s; incoming = { apps: d.apps }; }
+      }
+    }
+    if (incoming) { pend = incoming; settle(); }
+    else if (iconsChanged) settle();
+    fresh();
+  });
+
+  // ---------- taps ----------
+  function appTap(a, act) {
+    const pid = a.pid;
+    switch (act) {
+      case 'pin': setOv(pid, 0, 'pin', { v: !a.pinned, b: 'pin' }); send(code(pid, 0, PIN)); break;
+      case 'focus': setOv(pid, 0, 'vis', { v: 'front', b: 'focus' }); send(code(pid, 0, FOCUS)); break;
+      case 'vis': setOv(pid, 0, 'vis', { v: a.hidden ? 'front' : 'hide', b: 'vis' }); send(code(pid, 0, a.hidden ? FOCUS : HIDE)); break;
+      case 'full': setOv(pid, 0, 'full', { v: !isFull(a.fullscreen), b: 'full' }); send(code(pid, 0, FULL)); break;
+      case 'quit': conf = { pid, t: Date.now() }; break;
+      case 'qback': conf = null; break;
+      case 'qforce': case 'qyes':
+        conf = null; setOv(pid, 0, 'quit', { b: act }); send(code(pid, 0, act === 'qyes' ? CLOSE : FORCE)); break;
+    }
+  }
+  function winTap(a, slot, act) {
+    const w = (a.windows || []).find((x) => x.slot === slot);
+    if (!w) { menu = null; return; }
+    const o = { title: w.title };
+    switch (act) {
+      case 'focus': menu = null; setOv(a.pid, slot, 'front', Object.assign(o, { v: 'focus' })); send(code(a.pid, slot, FOCUS)); break;
+      case 'wfull': menu = null; setOv(a.pid, slot, 'full', Object.assign(o, { v: !w.full })); send(code(a.pid, slot, FULL)); break;
+      case 'wmin': menu = null; setOv(a.pid, slot, 'front', Object.assign(o, { v: 'min' })); send(code(a.pid, slot, MINI)); break;
+      case 'wclose': if (menu) { menu.cf = true; menu.t = Date.now(); } break;
+      case 'wback': if (menu) { menu.cf = false; menu.t = Date.now(); } break;
+      case 'wyes': menu = null; setOv(a.pid, slot, 'close', Object.assign(o, { n: a.windows.length })); send(code(a.pid, slot, CLOSE)); break;
+    }
+  }
+
+  R.addEventListener('click', (ev) => {
+    if (swallow && Date.now() - swallow < 700) { swallow = 0; return; }
+    const b = ev.target.closest('[data-a]'), cd = b && b.closest('.cd');
+    if (b && b.dataset.a === 'mode') { morph(() => { expanded = !expanded; openPid = null; }); return; }
+    if (!cd) return;
+    if (b.dataset.a === 'icon') {
+      // the icon: several windows → open the window list; one or none → bring the app forward
+      const a = byPid.get(+cd.dataset.p);
+      if (!a || a._dy) return;
+      const nw = (a.windows || []).length;
+      if (nw > 1 && !expanded) { const pid = +cd.dataset.p; morph(() => { openPid = openPid === pid ? null : pid; openT = Date.now(); }); return; }
+      appTap(a, 'focus'); settle();
+      return;
+    }
+    if (b.dataset.a === 'wins') {
+      // compact mode: one card's pills at a time
+      if (!expanded) { const pid = +cd.dataset.p; morph(() => { openPid = openPid === pid ? null : pid; openT = Date.now(); }); }
+      return;
+    }
+    const a = byPid.get(+cd.dataset.p);
+    if (!a || a._dy) return;
+    const pl = b.closest('.pl');
+    if (pl) winTap(a, +pl.dataset.s, b.dataset.a); else { appTap(a, b.dataset.a); tools = null; }
+    settle();
+  });
+
+  // pills: tap = bring that window forward; press and hold = its menu
+  function endPress() {
+    if (!press) return;
+    clearTimeout(press.t);
+    press.el.classList.remove('hold');
+    press = null;
+  }
+  R.addEventListener('pointerdown', (ev) => {
+    swallow = 0;
+    let ui = false;
+    // a touch anywhere else closes an open menu or quit confirm
+    if (menu && !ev.target.closest('.pl.op')) { menu = null; ui = true; }
+    if (conf && !ev.target.closest('.cd.cf .qc')) { conf = null; ui = true; }
+    if (tools && !ev.target.closest('.cd.tl .qa')) { tools = null; ui = true; }
+    // touching the opened card keeps it open
+    const tc = openPid !== null && ev.target.closest('.cd');
+    if (tc && +tc.dataset.p === openPid) openT = Date.now();
+    const pl = !press && ev.button <= 0 && ev.target.closest('.pl');
+    if (pl && !pl.classList.contains('op') && !pl.classList.contains('dy') && !ev.target.closest('[data-a]')) {
+      const pid = +pl.closest('.cd').dataset.p, slot = +pl.dataset.s, a = byPid.get(pid);
+      if (a && !a._dy) {
+        pl.classList.add('hold');
+        press = { el: pl, pid, slot, id: ev.pointerId, x: ev.clientX, y: ev.clientY, held: false };
+        press.t = setTimeout(() => {
+          if (!press || press.el !== pl) return;
+          press.held = true;
+          pl.classList.remove('hold');
+          menu = { pid, slot, cf: false, t: Date.now() };
+          settle();
+        }, HOLD_MS);
+      }
+    }
+    // press and hold a card (not a window pill, not its buttons): its buttons come up
+    const cd = !press && ev.button <= 0 && !pl && ev.target.closest('.cd');
+    if (cd && !ev.target.closest('.pl, .bt') && !cd.classList.contains('dy')) {
+      const pid = +cd.dataset.p;
+      press = { el: cd, pid, card: true, id: ev.pointerId, x: ev.clientX, y: ev.clientY, held: false };
+      cd.classList.add('hold');
+      press.t = setTimeout(() => {
+        if (!press || press.el !== cd) return;
+        press.held = true;
+        cd.classList.remove('hold');
+        tools = { pid, t: Date.now() };
+        if (navigator.vibrate) try { navigator.vibrate(8); } catch (e) {}
+        settle();
+      }, HOLD_MS);
+    }
+    if (ui) settle();
+  });
+  R.addEventListener('pointermove', (ev) => {
+    if (press && ev.pointerId === press.id && Math.hypot(ev.clientX - press.x, ev.clientY - press.y) > 10) { endPress(); settle(); }
+  });
+  R.addEventListener('pointerup', (ev) => {
+    if (!press || ev.pointerId !== press.id) return;
+    const p = press;
+    endPress();
+    if (p.held) swallow = Date.now(); // a click from this lift must not press the button that came up under the finger
+    if (p.card) { settle(); return; }
+    if (!p.held) { const a = byPid.get(p.pid); if (a && !a._dy) winTap(a, p.slot, 'focus'); }
+    settle();
+  });
+  R.addEventListener('pointercancel', () => { if (press) { endPress(); settle(); } });
+  R.addEventListener('contextmenu', (ev) => ev.preventDefault());
+  R.addEventListener('dragstart', (ev) => ev.preventDefault());
+  R.addEventListener('selectstart', (ev) => ev.preventDefault());
+
+  // ---------- refresh polling, only while on screen ----------
+  let inView = !('IntersectionObserver' in window), shown = false, pollT = 0;
+  function onShow() {
+    const v = inView && document.visibilityState !== 'hidden';
+    if (v === shown) return;
+    shown = v;
+    clearInterval(pollT); pollT = 0;
+    if (v && statPend && !(mydock.covered && mydock.covered())) { const d = statPend; statPend = null; drawStats(d); }
+    if (v) { tickClock(); send(9); fresh(); pollT = setInterval(() => { send(9); fresh(); }, POLL_MS); }
+  }
+  if (!inView) new IntersectionObserver((es) => { inView = es[es.length - 1].isIntersecting; onShow(); }).observe(R);
+  document.addEventListener('visibilitychange', onShow);
+  onShow();
+  MODE.innerHTML = svg('expand');
+  if (emKind === null) render();
+})();
+</script>

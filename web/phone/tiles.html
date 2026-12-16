@@ -1,0 +1,326 @@
+<style>
+  /* the person's own pages: a grid of keys and live tiles */
+  .cp .grid { height: 100%; box-sizing: border-box; display: grid; gap: 6px; grid-auto-flow: row dense; }
+  .cp .none { grid-column: 1 / -1; align-self: center; text-align: center; color: var(--mut); }
+  /* a tile draws in the accent unless the person gave it a colour: --k fills, --kl is that colour light enough for marks, --ki reads on it */
+  .tile { --k: var(--acc); --kl: var(--lit); --ki: var(--ink); position: relative; min-width: 0; min-height: 0; border-radius: var(--r); overflow: hidden; container-type: size; color: var(--tx); background: var(--s1); }
+  .tile.t-space { visibility: hidden; }
+  .tile * { box-sizing: border-box; }
+  .tile b { font-weight: 700; color: var(--hi); }
+  .tile svg { display: block; }
+  .tile .in { position: absolute; inset: 0; padding: clamp(7px, 9cqmin, 18px); display: flex; }
+  .tile .el { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .tile .bt { flex: none; display: grid; place-items: center; border-radius: 4px; color: var(--hi); background: var(--s2); transition: background-color .2s; }
+  .tile .bt.dn { background: var(--s3); transition: none; }
+  .tile .off { opacity: .32; pointer-events: none; }
+
+  .t-clock .in { flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 2cqh; line-height: 1; }
+  .t-clock b { font-size: min(34cqw, 58cqh); font-weight: 700; letter-spacing: -.04em; margin-left: -.03em; font-variant-numeric: tabular-nums; }
+  .t-clock span { font-size: clamp(10px, min(8cqw, 15cqh), 24px); color: var(--kl); white-space: nowrap; }
+
+  .t-weather .in { align-items: center; justify-content: space-between; flex-direction: row-reverse; gap: 5cqw; }
+  .t-weather .wi { width: min(30cqw, 60cqh); height: min(30cqw, 60cqh); flex: none; }
+  .t-weather .wi svg { width: 100%; height: 100%; overflow: visible; }
+  .t-weather .wt { min-width: 0; display: flex; flex-direction: column; gap: 2px; line-height: 1.15; }
+  .t-weather b { font-size: min(22cqw, 40cqh); font-weight: 700; letter-spacing: -.03em; line-height: 1; }
+  .t-weather span { font-size: clamp(10px, min(6cqw, 12cqh), 18px); color: var(--mut); }
+  @container (max-width: 130px) { .t-weather .wt span { display: none; } }
+
+  /* usage: the number first, its name under it, and the samples as columns along the bottom */
+  .t-stat .in { flex-direction: column; justify-content: space-between; }
+  .t-stat .hd { display: flex; flex-direction: column-reverse; align-items: flex-start; gap: 3px; position: relative; z-index: 1; }
+  .t-stat .hd > span { font-size: clamp(10px, 11cqmin, 15px); color: var(--mut); }
+  .t-stat .hd b { font-size: clamp(15px, min(17cqw, 27cqh), 46px); letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; line-height: 1; }
+  .t-stat .hd small { font-size: .55em; color: var(--mut); font-weight: 500; letter-spacing: 0; }
+  @container (max-width: 190px) { .t-stat .x { display: none; } }
+  @container (max-width: 290px) { .t-stat .up { display: none; } }
+  .t-stat .sp { flex: none; width: 100%; height: 44%; } .t-stat .br { fill: var(--kl); stroke: none; } .t-stat .br.up { opacity: .45; }
+  .t-stat .mb { height: 36%; display: flex; background: var(--s2); -webkit-mask: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 9px); mask: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 9px); }
+  .t-stat .mb i { height: 100%; background: var(--kl); } .t-stat .mb i:nth-child(2) { opacity: .62; } .t-stat .mb i:nth-child(3) { opacity: .34; }
+
+  .t-media .in { flex-direction: column; justify-content: space-between; gap: clamp(4px, 6cqh, 16px); }
+  .t-media .np { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .t-media .art { width: clamp(28px, 26cqh, 56px); height: clamp(28px, 26cqh, 56px); flex: none; border-radius: 22%; display: grid; place-items: center; overflow: hidden; background: var(--s2); color: var(--kl); }
+  .t-media .art img { width: 100%; height: 100%; pointer-events: none; } .t-media .art svg { width: 55%; height: 55%; }
+  .t-media .tt { min-width: 0; display: flex; flex-direction: column; } .t-media .tt b { font-size: clamp(12px, 11cqh, 19px); } .t-media .tt span { font-size: clamp(10px, 9cqh, 14px); color: var(--mut); }
+  .t-media .tr { display: flex; gap: 3px; height: clamp(34px, 42cqh, 84px); border-radius: 8px; overflow: hidden; }
+  .t-media .bt { flex: 1 1 0; height: 100%; } .t-media .bt svg { width: auto; height: min(46%, 34px); fill: currentColor; stroke-width: 1.2; }
+  .t-media .pp { flex-grow: 1.7; background: var(--k); color: var(--ki); } .t-media .pp.dn { background: var(--k); opacity: .7; }
+  @container (max-height: 92px) { .t-media .in { flex-direction: row; align-items: center; gap: 8px; } .t-media .np { flex: 1; } .t-media .tr { flex: 0 0 46%; height: 100%; } }
+  @container (max-height: 92px) and (max-width: 330px) { .t-media .art { display: none; } }
+  @container (max-height: 92px) and (max-width: 210px) { .t-media .np { display: none; } .t-media .tr { flex: 1; } }
+  @container (max-width: 130px) { .t-media .art, .t-media .tt span { display: none; } }
+
+  /* the whole tile is the slider, filled up to the level */
+  .t-volume .in { align-items: stretch; gap: 3px; padding: 0; }
+  .t-volume .bt { width: clamp(38px, 22cqw, 72px); } .t-volume .bt svg { width: clamp(18px, 34cqh, 28px); height: clamp(18px, 34cqh, 28px); } .t-volume .bt.m { background: var(--red); color: #17120c; }
+  .t-volume .sl { position: relative; flex: 1; min-width: 30px; touch-action: none; overflow: hidden; }
+  .t-volume .fi { position: absolute; left: 0; top: 0; bottom: 0; background: var(--s3); }
+  .t-volume .kn { position: absolute; top: 0; bottom: 0; width: 6px; margin-left: -6px; background: var(--kl); }
+  .t-volume .pc { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); pointer-events: none; font-weight: 700; font-size: clamp(12px, 22cqh, 22px); color: var(--hi); font-variant-numeric: tabular-nums; }
+  @container (max-width: 150px) { .t-volume .pc { display: none; } }
+
+  /* lists: an item that does not fit wholly is left out (it wraps to a second column, outside the tile) */
+  .t-clipboard .ls { flex: 1; min-width: 0; display: flex; flex-flow: column wrap; gap: 3px; overflow: hidden; }
+  .t-clipboard .it { flex: 1 0 34px; max-height: 56px; width: 100%; display: flex; align-items: center; gap: 9px; padding: 0 10px; border-radius: 6px; background: var(--s2); color: var(--hi); font-size: 13px; transition: background-color .2s; }
+  .t-clipboard .it.dn { background: var(--s3); } .t-clipboard .it.ok { background: var(--k); color: var(--ki); }
+  .t-clipboard .it img { width: 34px; height: 26px; object-fit: cover; border-radius: 5px; flex: none; pointer-events: none; margin-left: -4px; }
+  .t-apps .ls { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); grid-auto-rows: 0; grid-template-rows: repeat(auto-fill, minmax(46px, 1fr)); gap: 0 6px; overflow: hidden; }
+  .t-apps .it { display: grid; place-items: center; position: relative; min-height: 0; overflow: hidden; border-radius: 8px; } .t-apps .it.dn { background: var(--s3); }
+  .t-apps .it img { width: 38px; height: 38px; object-fit: contain; pointer-events: none; } .t-apps .it.h img { opacity: .4; }
+  .t-apps .it.a::after { content: ""; position: absolute; left: 0; top: 50%; width: 4px; height: 22px; margin-top: -11px; border-radius: 0 4px 4px 0; background: var(--kl); }
+  .tile .nothing { margin: auto; color: var(--mut); text-align: center; font-size: 13px; }
+
+  .t-note .in { align-items: flex-end; box-shadow: inset 5px 0 0 var(--kl); padding-left: calc(clamp(7px, 9cqmin, 18px) + 6px); }
+  .t-note p { margin: 0; max-height: 100%; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--hi); font-size: clamp(12px, var(--ns, 13cqmin), 44px); line-height: 1.25; }
+</style>
+<script>
+// The tiles on the pages a person made in Customise. A tile is a key (drawn and handled by app.js) or a live widget here.
+// A page's tiles are drawn only while that page is on screen; leaving it stops its requests to the computer.
+(() => {
+  'use strict';
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const set = (el, t) => { if (el.textContent !== t) el.textContent = t; };
+  const html = (el, t) => { if (el._h !== t) { el._h = t; el.innerHTML = t; } };
+  const S = (p) => '<svg viewBox="0 0 24 24">' + p + '</svg>';
+  const IC = {
+    play: S('<path d="M8 5.5v13l11-6.5z"/>'), pause: S('<rect x="6.5" y="5" width="4" height="14" rx="1"/><rect x="13.5" y="5" width="4" height="14" rx="1"/>'),
+    both: S('<path d="M3.5 6v12l8-6z"/><rect x="13.5" y="6" width="2.6" height="12" rx=".8"/><rect x="18" y="6" width="2.6" height="12" rx=".8"/>'),
+    prev: S('<path d="M6 5v14"/><path d="M19 5.5v13L9 12z"/>'), next: S('<path d="M18 5v14"/><path d="M5 5.5v13L15 12z"/>'),
+    note: S('<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>'),
+    spk: S('<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6"/><path d="M18 6.5a7.5 7.5 0 0 1 0 11"/>'),
+    spk0: S('<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 10l5 5M21 10l-5 5"/>'),
+  };
+
+  // ---------- what the computer last sent ----------
+  let push = {}, statAt = 0, vol = 0, dragging = false, holdVol = 0, media = null;
+  const NB = 28, hist = { cpu: [], gpu: [], rx: [], tx: [] };
+  const keep = (a, v) => { a.push(v); if (a.length > NB) a.shift(); };
+  const data = (k) => push[k] && push[k].data;
+
+  // ---------- each kind of tile: its markup, what it listens to, and how it draws ----------
+  const stat = (t) => t.stat || 'cpu';
+  const colour = (c) => { if (!c) return ''; const x = mydock.tint(c); return ' style="--k:' + x.c + ';--kl:' + x.lit + ';--ki:' + x.ink + '"'; };
+  const KINDS = {
+    clock: { body: () => '<b></b><span></span>', on: [], draw(el) {
+      const d = new Date();
+      set(el.querySelector('b'), d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M$/i, ''));
+      set(el.querySelector('span'), d.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' }));
+    } },
+    weather: { body: () => '<div class="wi"></div><div class="wt"><b></b><span class="el"></span><span class="el"></span></div>', on: ['running-apps-weather'], want: 'apps', draw(el) {
+      const d = data('running-apps-weather'), ok = !!(d && d.at && Date.now() - d.at < 3 * 3600e3), sp = el.querySelectorAll('span');
+      html(el.querySelector('.wi'), ok ? mydock.ui.wxSvg(d.code, d.day) : '');
+      set(el.querySelector('b'), ok ? d.t + '°' : '–');
+      set(sp[0], ok ? mydock.ui.wxText(d.code) + ' · H' + d.hi + '° L' + d.lo + '°' : 'No weather yet');
+      set(sp[1], ok ? d.place || '' : '');
+    } },
+    stat: { body: (t) => '<div class="hd"><span>' + { cpu: 'CPU', gpu: 'GPU', mem: 'Memory', net: 'Network' }[stat(t)] + '</span><b>–</b></div>' +
+        (stat(t) === 'mem' ? '<div class="mb"><i></i><i></i><i></i></div>'
+          : '<svg class="sp" viewBox="0 0 100 40" preserveAspectRatio="none"><path class="br"/><path class="br up"/></svg>'),
+      on: ['running-apps-stats'], want: 'apps', draw(el, t) {
+        const d = data('running-apps-stats'), v = el.querySelector('b'), k = stat(t);
+        if (!d) return;
+        if (k === 'mem') {
+          const tot = d.mt || 1, used = d.ma + d.mw + d.mc, bars = el.querySelectorAll('.mb i');
+          html(v, used.toFixed(used < 10 ? 1 : 0) + '<small class="x"> of ' + d.mt + '</small><small> GB</small>');
+          [d.ma, d.mw, d.mc].forEach((x, i) => { bars[i].style.width = Math.min(100, x / tot * 100).toFixed(1) + '%'; });
+          return;
+        }
+        const net = k === 'net', a = net ? hist.rx : hist[k];
+        if (net) html(v, '<small>↓</small>' + mydock.ui.rate(d.rx) + '<span class="up"> <small>↑</small>' + mydock.ui.rate(d.tx) + '</span>');
+        else html(v, d[k] == null ? '–' : d[k] + '<small>%</small>');
+        const peak = Math.max(0, ...a, ...(net ? hist.tx : [])), top = net ? Math.max(256e3, peak) * 1.08 : peak <= 22 ? 25 : peak <= 45 ? 50 : 100;
+        const p = el.querySelectorAll('path'), B = mydock.ui.bars, n = Math.max(6, Math.min(NB, Math.floor(el.clientWidth / 8)));
+        p[0].setAttribute('d', B(a, top, n, 100, net ? 25 : 40, net ? 25 : 40, 1));
+        p[1].setAttribute('d', net ? B(hist.tx, top, n, 100, 27, 13, -1) : '');
+      } },
+    media: { body: () => '<div class="np"><div class="art"></div><div class="tt"><b class="el"></b><span class="el"></span></div></div>' +
+        '<div class="tr"><div class="bt" data-n="3">' + IC.prev + '</div><div class="bt pp" data-n="1"></div><div class="bt" data-n="2">' + IC.next + '</div></div>',
+      on: ['media'], draw(el) {
+        const t = media && media.track && media.track.title ? media.track : null;
+        html(el.querySelector('.art'), t && t.app ? '<img alt="" src="/appicon?b=' + encodeURIComponent(t.app) + '">' : IC.note);
+        set(el.querySelector('.tt b'), t ? t.title : 'Playing on the __KIND__');
+        set(el.querySelector('.tt span'), t ? [t.artist, t.album].filter(Boolean).join(' — ') : (media && media.out) || '');
+        html(el.querySelector('.pp'), t ? (t.playing ? IC.pause : IC.play) : IC.both);
+      } },
+    volume: { body: () => '<div class="bt" data-n="6"></div><div class="sl"><i class="fi"></i><i class="kn"></i></div><span class="pc"></span>', on: ['media'], draw(el) {
+      const can = !!(media && media.canVol && media.vol != null), m = !!(media && media.muted), b = el.querySelector('.bt');
+      html(b, m || vol === 0 ? IC.spk0 : IC.spk); b.classList.toggle('m', m); b.classList.toggle('off', !(media && media.canMute));
+      el.querySelector('.sl').classList.toggle('off', !can);
+      el.querySelector('.fi').style.width = el.querySelector('.kn').style.left = vol + '%';
+      set(el.querySelector('.pc'), m ? 'Off' : can ? vol + '%' : '–');
+    } },
+    clipboard: { body: () => '<div class="ls"></div>', on: ['clipboard'], want: 'clip', draw(el) {
+      const d = data('clipboard'), l = ((d && d.items) || []).slice(0, 12);
+      html(el.querySelector('.ls'), l.length ? l.map((it) => '<div class="it" data-c="' + (it.id * 10 + 1) + '">' + (it.thumb ? '<img alt="" src="' + esc(it.thumb) + '">' : '') +
+        '<span class="el">' + esc(it.kind === 'text' ? String(it.text || '').trim().replace(/\s+/g, ' ').slice(0, 120) : it.shot ? 'Screenshot' : it.name || it.info || 'Picture') + '</span></div>').join('')
+        : '<div class="nothing">Nothing copied yet</div>');
+    } },
+    apps: { body: () => '<div class="ls"></div>', on: ['running-apps'], want: 'apps', draw(el) {
+      const d = data('running-apps'), l = (d && d.apps) || [];
+      html(el.querySelector('.ls'), l.map((a) => '<div class="it' + (a.active ? ' a' : '') + (a.hidden ? ' h' : '') + '" data-p="' + (a.pid * 1000 + 1) + '" title="' + esc(a.name) + '"><img alt="' + esc(a.name) + '" src="' + esc(a.icon) + '"></div>').join(''));
+    } },
+    note: { body: (t) => '<p' + (t.size ? ' style="--ns:' + (t.size === 'large' ? 22 : 8) + 'cqmin"' : '') + '>' + esc(t.text) + '</p>', on: [], draw() {} },
+    space: { body: () => '', on: [], draw() {} },
+  };
+
+  // ---------- pages ----------
+  const pages = new Map(); // id -> { sec, grid, page, sig, tiles: [{ el, t, k }], vis }
+  // the rows the tiles need at this many columns: the same first-fit the grid's "dense" does
+  function pack(tiles, cols) {
+    const used = []; let rows = 0;
+    for (const t of tiles) {
+      const w = Math.min(cols, t.w || 1), h = t.h || 1;
+      place: for (let y = 0; ; y++) for (let x = 0; x + w <= cols; x++) {
+        let ok = true;
+        for (let j = y; ok && j < y + h; j++) for (let i = x; i < x + w; i++) if (used[j * cols + i]) { ok = false; break; }
+        if (!ok) continue;
+        for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) used[j * cols + i] = 1;
+        rows = Math.max(rows, y + h);
+        break place;
+      }
+    }
+    return rows;
+  }
+  // as many columns as the person chose; fewer on an upright phone, so the tiles keep a good shape
+  function fit(p) {
+    const cs = getComputedStyle(p.sec), w = p.sec.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), h = p.sec.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    const C = p.page.columns || 4, R = p.page.rows || 3, need = (c) => Math.max(pack(p.page.tiles, c), Math.ceil(C * R / c));
+    let cols = C;
+    if (w > 0 && h > w && C > 1) {
+      let best = Infinity;
+      for (let c = Math.min(2, C); c <= C; c++) {
+        const off = Math.abs(Math.log((w / c) / (h / need(c)) / 1.4));
+        if (off < best - 1e-6) { best = off; cols = c; }
+      }
+    }
+    const sig = cols + 'x' + need(cols);
+    if (sig === p.fit) return;
+    p.fit = sig;
+    p.grid.style.gridTemplate = 'repeat(' + need(cols) + ', minmax(0, 1fr)) / repeat(' + cols + ', minmax(0, 1fr))';
+    for (const x of p.grid.children) if (x._t) { x.style.gridColumn = 'span ' + Math.min(cols, x._t.w || 1); x.style.gridRow = 'span ' + (x._t.h || 1); }
+  }
+  mydock.ui.fitTiles = () => { for (const p of pages.values()) if (!p.sec.hidden) fit(p); };
+
+  function build(p) {
+    const list = p.page.tiles || [];
+    p.grid.innerHTML = list.length ? list.map((t) => {
+      if (t.type === 'key') return mydock.keyHtml(t);
+      const K = KINDS[t.type] || KINDS.space;
+      return '<div class="tile t-' + (KINDS[t.type] ? t.type : 'space') + '"' + colour(t.color) + '><div class="in">' + K.body(t) + '</div></div>';
+    }).join('') : '<div class="none">This page is empty. Add tiles to it in MyDock’s Customise window on the __KIND__.</div>';
+    p.tiles = [];
+    list.forEach((t, i) => { const el = p.grid.children[i]; el._t = t; if (t.type !== 'key' && KINDS[t.type]) p.tiles.push({ el, t, k: KINDS[t.type] }); });
+    p.wants = new Set(p.tiles.map((x) => x.k.want).filter(Boolean));
+    p.fit = '';
+    fit(p);
+    if (p.vis) draw(p);
+  }
+  function draw(p, key) { for (const x of p.tiles) if (!key || x.k.on.includes(key)) { try { x.k.draw(x.el, x.t); } catch (e) { console.error(e); } } }
+  const drawAll = (key) => { for (const p of pages.values()) if (p.vis) draw(p, key); };
+
+  mydock.on('config', (c) => {
+    const ids = new Set();
+    for (const page of c.pages || []) {
+      const sec = page.custom && document.querySelector('.cp[data-page="' + CSS.escape(page.id) + '"]');
+      if (!sec) continue;
+      ids.add(page.id);
+      let p = pages.get(page.id);
+      if (!p || p.sec !== sec) {
+        if (p) io.unobserve(p.sec);
+        sec.innerHTML = '<div class="grid"></div>';
+        p = { sec, grid: sec.firstChild, tiles: [], wants: new Set(), vis: false };
+        sec._p = p; pages.set(page.id, p); wire(sec); io.observe(sec);
+      }
+      const sig = JSON.stringify([page.columns, page.rows, page.tiles]);
+      if (sig !== p.sig) { p.sig = sig; p.page = page; build(p); }
+    }
+    for (const [id, p] of pages) if (!ids.has(id)) { io.unobserve(p.sec); pages.delete(id); }
+    poll();
+  });
+
+  // ---------- on screen or not: what the visible page needs is asked for, as the built-in pages do ----------
+  const io = new IntersectionObserver((es) => {
+    for (const e of es) { const p = e.target._p; if (!p || p.vis === e.isIntersecting) continue; p.vis = e.isIntersecting; if (p.vis) draw(p); }
+    poll();
+  });
+  const on = { apps: 0, clip: 0 };
+  function poll() {
+    for (const [k, ms] of [['apps', 8000], ['clip', 30000]]) {
+      const want = document.visibilityState !== 'hidden' && [...pages.values()].some((p) => p.vis && p.wants.has(k));
+      if (want && !on[k]) { mydock.act(k, 9); on[k] = setInterval(() => mydock.act(k, 9), ms); }
+      if (!want && on[k]) { clearInterval(on[k]); on[k] = 0; }
+    }
+  }
+  document.addEventListener('visibilitychange', () => { poll(); if (document.visibilityState !== 'hidden') drawAll(); });
+  (function minute() { drawAll(); setTimeout(minute, 60000 - (Date.now() % 60000) + 50); })();
+
+  const seen = {}; let quietN = 0, late = false;
+  mydock.on('push', (p) => {
+    push = p;
+    for (const k of ['running-apps-weather', 'running-apps', 'clipboard', 'media', 'running-apps-stats']) {
+      if (p[k] === seen[k]) continue;
+      seen[k] = p[k];
+      const d = data(k);
+      if (k === 'media') { media = d ? Object.assign({}, d) : null; if (media && media.vol != null && !dragging && Date.now() > holdVol) vol = media.vol; }
+      if (k === 'running-apps-stats' && d && d.at !== statAt) {
+        statAt = d.at;
+        for (const s of ['cpu', 'gpu']) if (d[s] != null) keep(hist[s], d[s]);
+        if (d.rx != null && d.tx != null) { keep(hist.rx, d.rx); keep(hist.tx, d.tx); }
+        // under the lock cover nothing shows; on a dimmed screen every third sample will do
+        if (mydock.covered() || (mydock.quiet() && ++quietN % 3)) { late = true; continue; }
+      }
+      drawAll(k);
+    }
+    if (late && !mydock.covered() && !mydock.quiet()) { late = false; drawAll('running-apps-stats'); }
+  });
+
+  // ---------- touch: act on release, so a swipe to the next page does nothing ----------
+  let press = null, sentAt = 0, sendT = 0;
+  function sendVol() {
+    clearTimeout(sendT);
+    const wait = 80 - (Date.now() - sentAt);
+    if (wait > 0) { sendT = setTimeout(sendVol, wait); return; }
+    sentAt = Date.now(); mydock.act('media', 1000 + vol);
+  }
+  function slide(sl, x) {
+    const r = sl.getBoundingClientRect(), v = Math.max(0, Math.min(100, Math.round((x - r.left) / Math.max(1, r.width) * 100)));
+    if (v === vol) return;
+    vol = v; if (media && v > 0) media.muted = false;
+    drawAll('media'); sendVol();
+  }
+  function wire(sec) {
+    if (sec._w) return; sec._w = true;
+    const end = () => { if (press) { press.b.classList.remove('dn'); press = null; } };
+    sec.addEventListener('pointerdown', (e) => {
+      if (e.button > 0 || press || dragging) return;
+      const sl = e.target.closest('.sl');
+      if (sl) { sl.setPointerCapture(e.pointerId); dragging = true; slide(sl, e.clientX); return; }
+      const b = e.target.closest('.bt, .it');
+      if (b) { press = { b, x: e.clientX, y: e.clientY }; b.classList.add('dn'); }
+    });
+    sec.addEventListener('pointermove', (e) => {
+      if (dragging) { const sl = e.target.closest('.sl'); if (sl) slide(sl, e.clientX); return; }
+      if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 12) end();
+    }, { passive: true });
+    const up = (ok) => () => {
+      if (dragging) { dragging = false; holdVol = Date.now() + 700; sentAt = 0; sendVol(); return; }
+      const b = press && press.b; end();
+      if (!b || !ok) return;
+      mydock.buzz(12);
+      const d = b.dataset;
+      if (d.p) mydock.act('apps', +d.p);
+      else if (d.c) { mydock.act('clip', +d.c); b.classList.add('ok'); setTimeout(() => b.classList.remove('ok'), 700); }
+      else if (d.n) {
+        mydock.act('media', +d.n);
+        // show the result now; the computer's answer follows
+        if (media && d.n === '1' && media.track) media.track = Object.assign({}, media.track, { playing: !media.track.playing });
+        if (media && d.n === '6') media.muted = !media.muted;
+        drawAll('media');
+      }
+    };
+    sec.addEventListener('pointerup', up(true));
+    sec.addEventListener('pointercancel', up(false));
+  }
+})();
+</script>

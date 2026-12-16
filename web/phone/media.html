@@ -1,0 +1,210 @@
+<style>
+  /* Media. Colours come from app.css (:root) */
+  #md { --gap: 6px; --fs: 14px; --big: 92px; --sm: 54px; height: 100%; display: flex; flex-direction: column; color: var(--tx); font: var(--fs)/1.3 system-ui, Roboto, "Segoe UI", sans-serif;
+        -webkit-font-smoothing: antialiased; touch-action: pan-x pan-y; }
+  @media (min-width: 1500px) { #md { --fs: 16px; --gap: 8px; --big: 116px; --sm: 64px; } }
+  @media (max-height: 360px) { #md { --big: 72px; --sm: 46px; } }
+  #md * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  #md svg { width: 22px; height: 22px; flex: none; display: block; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  #md img { -webkit-user-drag: none; pointer-events: none; display: block; }
+
+  #md .hd { flex: none; display: flex; align-items: center; gap: 8px; min-width: 0; padding: 2px 4px 10px; }
+  #md .hd b { font-size: 1.6em; font-weight: 700; letter-spacing: -.02em; color: var(--hi); }
+  #md .hd .out { margin-left: auto; display: flex; align-items: center; gap: 7px; min-width: 0; color: var(--mut); font-size: .86em; }
+  #md .hd .out svg { width: 15px; height: 15px; }
+  #md .hd .out span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* one console: what plays, then the player's three buttons as one bar, then the volume */
+  #md .mn { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: var(--gap); width: 100%; }
+  #md .np { flex: 0 1 130px; display: flex; align-items: center; gap: 16px; min-width: 0; min-height: 70px; padding: 10px 18px 10px 14px; border-radius: var(--r); background: var(--s1); }
+  #md .art { width: 60px; height: 60px; flex: none; display: grid; place-items: center; border-radius: 12px; background: var(--s3); color: var(--lit); overflow: hidden; }
+  #md .art:has(img) { background: none; }
+  #md .art img { width: 100%; height: 100%; }
+  #md .art svg { width: 28px; height: 28px; }
+  #md .tt { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  #md .tt b { font-size: 1.45em; font-weight: 700; letter-spacing: -.01em; color: var(--hi); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #md .tt span { color: var(--mut); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #md .st { margin-left: auto; flex: none; display: flex; align-items: flex-end; gap: 4px; height: 26px; opacity: 0; transition: opacity .3s; }
+  #md .st i { width: 6px; background: var(--lit); }
+  #md .st i:nth-child(1) { height: 13px; } #md .st i:nth-child(2) { height: 26px; } #md .st i:nth-child(3) { height: 19px; }
+  #md.on .st { opacity: 1; }
+
+  /* buttons */
+  #md .b { flex: none; display: grid; place-items: center; border-radius: 4px; color: var(--hi); background: var(--s1); transition: background-color .2s, opacity .2s; }
+  #md .b.dn { background: var(--s3); transition: none; }
+  #md .b.off { opacity: .32; pointer-events: none; }
+  #md .tr { display: flex; gap: 3px; border-radius: var(--r); overflow: hidden; }
+  #md .tr .b { flex: 1 1 0; height: var(--big); }
+  #md .tr .b svg { width: 30px; height: 30px; fill: currentColor; stroke-width: 1.2; }
+  #md .tr .pp { flex-grow: 2; color: var(--ink); background: var(--acc); }
+  #md .tr .pp.dn { opacity: .7; }
+  #md .tr .pp svg { width: 40px; height: 40px; }
+
+  /* volume: the whole bar is the slider, filled up to the level */
+  #md .vl { position: relative; display: flex; align-items: stretch; gap: 3px; height: var(--sm); border-radius: var(--r); overflow: hidden; }
+  #md .vl .b { width: calc(var(--sm) * 1.25); }
+  #md .vl .mu.m { color: #17120c; background: var(--red); }
+  #md .sl { position: relative; flex: 1; min-width: 60px; background: var(--s1); border-radius: 4px; overflow: hidden; touch-action: none; cursor: pointer; }
+  #md .sl .fi { position: absolute; left: 0; top: 0; bottom: 0; background: var(--s3); width: 0; }
+  #md .sl .kn { position: absolute; top: 0; bottom: 0; width: 6px; margin-left: -6px; background: var(--lit); left: 0; }
+  #md .sl.off { opacity: .32; pointer-events: none; }
+  #md.mt .sl .kn { background: var(--dim); }
+  #md .pc { position: absolute; left: calc(var(--sm) * 2.5 + 22px); top: 0; line-height: var(--sm); pointer-events: none; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--hi); }
+  #md .hint { text-align: center; color: var(--mut); font-size: .86em; min-height: 1.3em; }
+
+  /* upright: taller blocks, narrower side buttons */
+  @media (max-width: 520px) {
+    #md .mn { --big: 108px; --sm: 60px; }
+    #md .vl .b { width: 50px; } #md .pc { left: 118px; }
+  }
+</style>
+<div id="md">
+  <div class="hd"><b>Media</b><div class="out"></div></div>
+  <div class="mn">
+    <div class="np">
+      <div class="art"></div>
+      <div class="tt"><b></b><span></span></div>
+      <div class="st" aria-hidden="true"><i></i><i></i><i></i></div>
+    </div>
+    <div class="tr">
+      <div class="b" role="button" aria-label="Previous" data-a="3"><svg viewBox="0 0 24 24"><path d="M6 5v14"/><path d="M19 5.5v13L9 12z"/></svg></div>
+      <div class="b pp" role="button" aria-label="Play or pause" data-a="1"></div>
+      <div class="b" role="button" aria-label="Next" data-a="2"><svg viewBox="0 0 24 24"><path d="M18 5v14"/><path d="M5 5.5v13L15 12z"/></svg></div>
+    </div>
+    <div class="vl">
+      <div class="b mu" role="button" aria-label="Mute" data-a="6"></div>
+      <div class="b" role="button" aria-label="Volume down" data-a="5"><svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></div>
+      <div class="sl" role="slider" aria-label="Volume" aria-valuemin="0" aria-valuemax="100"><i class="fi"></i><i class="kn"></i></div>
+      <div class="b" role="button" aria-label="Volume up" data-a="4"><svg viewBox="0 0 24 24"><path d="M6 12h12M12 6v12"/></svg></div>
+      <span class="pc"></span>
+    </div>
+    <div class="hint"></div>
+  </div>
+</div>
+<script>
+(() => {
+  'use strict';
+  const R = document.getElementById('md');
+  const $ = (s) => R.querySelector(s);
+  const ART = $('.art'), TI = $('.tt b'), AR = $('.tt span'), OUT = $('.out'), PP = $('.pp'), MU = $('.mu'), SL = $('.sl'),
+        FI = $('.fi'), KN = $('.kn'), PC = $('.pc'), HINT = $('.hint');
+  const VOLB = R.querySelectorAll('[data-a="4"],[data-a="5"]');
+  const IC = {
+    play: '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg>',
+    pause: '<svg viewBox="0 0 24 24"><rect x="6.5" y="5" width="4" height="14" rx="1"/><rect x="13.5" y="5" width="4" height="14" rx="1"/></svg>',
+    both: '<svg viewBox="0 0 24 24"><path d="M3.5 6v12l8-6z"/><rect x="13.5" y="6" width="2.6" height="12" rx=".8"/><rect x="18" y="6" width="2.6" height="12" rx=".8"/></svg>',
+    note: '<svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>',
+    spk: '<svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6"/><path d="M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>',
+    spk0: '<svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 10l5 5M21 10l-5 5"/></svg>',
+    out: '<svg viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="2.5"/><circle cx="12" cy="14" r="3"/><path d="M12 7h.01"/></svg>',
+  };
+  const send = (n) => mydock.act('media', n);
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+  let m = null, dataAt = 0, vol = 0, dragging = false, holdVolUntil = 0, artKey = null, ppKey = null, muKey = null;
+
+  function render() {
+    const t = m && m.track && m.track.title ? m.track : null;
+    // what is playing
+    const ak = t ? t.app : '';
+    if (ak !== artKey) { artKey = ak; ART.innerHTML = ak ? '<img alt="" src="/appicon?b=' + encodeURIComponent(ak) + '">' : IC.note; }
+    TI.textContent = t ? t.title : 'Playing on the __KIND__';
+    AR.textContent = t ? [t.artist, t.album].filter(Boolean).join(' — ') : '__KIND__' === 'PC' ? 'Song names show when the app shares them' : 'Song names show for Music and Spotify';
+    R.classList.toggle('on', !!(t && t.playing));
+    const pk = t ? (t.playing ? 'pause' : 'play') : 'both';
+    if (pk !== ppKey) { ppKey = pk; PP.innerHTML = IC[pk]; }
+    // output and volume
+    OUT.innerHTML = m && m.out ? IC.out + '<span>' + esc(m.out) + '</span>' : '';
+    const canVol = !!(m && m.canVol && m.vol !== null && m.vol !== undefined);
+    SL.classList.toggle('off', !canVol);
+    for (const b of VOLB) b.classList.toggle('off', !canVol);
+    MU.classList.toggle('off', !(m && m.canMute));
+    if (canVol && !dragging && Date.now() > holdVolUntil) vol = m.vol;
+    drawVol();
+    HINT.textContent = m && !canVol && m.out ? 'The __KIND__ cannot set the volume of ' + m.out + '.' : '';
+  }
+  function drawVol() {
+    const muted = !!(m && m.muted);
+    FI.style.width = vol + '%'; KN.style.left = vol + '%';
+    PC.textContent = muted ? 'Off' : vol + '%';
+    SL.setAttribute('aria-valuenow', vol);
+    R.classList.toggle('mt', muted);
+    MU.classList.toggle('m', muted);
+    const mk = muted || vol === 0 ? 'spk0' : 'spk';
+    if (mk !== muKey) { muKey = mk; MU.innerHTML = IC[mk]; }
+  }
+
+  mydock.on('push', (p) => {
+    const d = p && p.media;
+    if (!d || d.at === dataAt) return;
+    dataAt = d.at; m = d.data;
+    render();
+  });
+
+  // what the person chose to see here (Customise)
+  mydock.on('config', (c) => {
+    const o = c.media || {}, pg = (c.pages || []).find((x) => x.id === 'media');
+    $('.hd b').textContent = (pg && pg.title) || 'Media';
+    $('.np').hidden = o.playing === false; $('.vl').hidden = HINT.hidden = o.volume === false; OUT.hidden = o.output === false;
+  });
+
+  // ---------- buttons: act on release, so a swipe to the next page does nothing ----------
+  let press = null;
+  R.addEventListener('pointerdown', (ev) => {
+    const b = ev.target.closest('.b');
+    if (!b || ev.button > 0) return;
+    b.classList.add('dn');
+    press = { b, x: ev.clientX, y: ev.clientY };
+  });
+  R.addEventListener('pointermove', (ev) => {
+    if (press && (Math.abs(ev.clientX - press.x) > 14 || Math.abs(ev.clientY - press.y) > 14)) { press.b.classList.remove('dn'); press = null; }
+  });
+  R.addEventListener('pointercancel', () => { if (press) { press.b.classList.remove('dn'); press = null; } });
+  R.addEventListener('pointerup', () => {
+    const p = press; press = null;
+    if (!p) return;
+    p.b.classList.remove('dn');
+    const a = +p.b.dataset.a;
+    try { navigator.vibrate && navigator.vibrate(10); } catch (e) {}
+    send(a);
+    // show the result now; the Mac's answer follows
+    if (a === 1 && m && m.track && m.track.title) { m.track.playing = !m.track.playing; render(); }
+    if ((a === 4 || a === 5) && m && m.canVol) { vol = Math.max(0, Math.min(100, Math.round((Math.round(vol * 0.16) + (a === 4 ? 1 : -1)) / 0.16))); if (a === 4) m.muted = false; holdVolUntil = Date.now() + 700; drawVol(); }
+    if (a === 6 && m && m.canMute) { m.muted = !m.muted; drawVol(); }
+  });
+
+  // ---------- the volume slider: follows the finger, tells the Mac at most every 80 ms ----------
+  let sentAt = 0, sendT = 0;
+  function fromX(x) { const r = SL.getBoundingClientRect(); return Math.max(0, Math.min(100, Math.round((x - r.left) / Math.max(1, r.width) * 100))); }
+  function sendVol() {
+    clearTimeout(sendT);
+    const wait = 80 - (Date.now() - sentAt);
+    if (wait > 0) { sendT = setTimeout(sendVol, wait); return; }
+    sentAt = Date.now(); send(1000 + vol);
+  }
+  SL.addEventListener('pointerdown', (ev) => {
+    if (ev.button > 0) return;
+    ev.stopPropagation();
+    SL.setPointerCapture(ev.pointerId);
+    dragging = true; SL.classList.add('dr');
+    vol = fromX(ev.clientX); if (m && vol > 0) m.muted = false; drawVol(); sendVol();
+  });
+  SL.addEventListener('pointermove', (ev) => {
+    if (!dragging) return;
+    const v = fromX(ev.clientX);
+    if (v !== vol) { vol = v; if (m && v > 0) m.muted = false; drawVol(); sendVol(); }
+  });
+  function endDrag() {
+    if (!dragging) return;
+    dragging = false; SL.classList.remove('dr');
+    clearTimeout(sendT); sentAt = 0; sendVol();
+    holdVolUntil = Date.now() + 700; // the Mac's last echoes may still be on their way
+  }
+  SL.addEventListener('pointerup', endDrag);
+  SL.addEventListener('pointercancel', endDrag);
+
+  R.addEventListener('contextmenu', (ev) => ev.preventDefault());
+  R.addEventListener('dragstart', (ev) => ev.preventDefault());
+  render();
+})();
+</script>

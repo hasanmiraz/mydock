@@ -1,0 +1,262 @@
+<style>
+  /* Clipboard. Colours come from app.css (:root) */
+  #cb { --gap: 6px; --fs: 14px; height: 100%; display: flex; flex-direction: column; color: var(--tx); font: var(--fs)/1.3 system-ui, Roboto, "Segoe UI", sans-serif;
+        -webkit-font-smoothing: antialiased; touch-action: pan-x pan-y; }
+  @media (min-width: 1500px) { #cb { --fs: 16px; --gap: 8px; } }
+  #cb * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  #cb img { -webkit-user-drag: none; pointer-events: none; display: block; }
+  #cb svg { width: 18px; height: 18px; flex: none; display: block; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+  #cb .hd { flex: none; display: flex; align-items: center; gap: 8px; padding: 2px 0 10px 4px; }
+  #cb .hd b { font-size: 1.6em; font-weight: 700; letter-spacing: -.02em; color: var(--hi); }
+  #cb .hd span { color: var(--mut); }
+  #cb .clr { margin-left: auto; height: 38px; padding: 0 14px; border-radius: 8px; display: flex; align-items: center; gap: 8px; color: var(--tx); background: var(--s1); transition: background-color .15s, color .15s; }
+  #cb .clr:active { background: var(--s3); }
+  #cb .clr.cf { color: #17120c; background: var(--red); }
+  #cb .clr em { font-style: normal; font-size: .9em; }
+
+  #cb .sc { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-width: none; }
+  #cb .sc::-webkit-scrollbar { display: none; }
+  #cb .gr { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: var(--gap); }
+
+  #cb .cd { position: relative; height: 138px; border-radius: var(--r); background: var(--s1); overflow: hidden; display: flex; flex-direction: column; transition: background-color .2s, opacity .2s; contain: layout paint; }
+  #cb .cd.dn { background: var(--s3); transition: none; }
+  #cb .cd.hot { background: var(--s2); }
+  #cb .cd.go { opacity: 0; }
+  #cb .bd { flex: 1; min-height: 0; padding: 12px 14px 0; }
+  #cb .tx { white-space: pre-wrap; word-break: break-word; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; color: var(--hi); }
+  #cb .bd.pic { padding: 0; position: relative; background: var(--s2); }
+  #cb .bd.pic img { width: 100%; height: 100%; object-fit: cover; }
+  #cb .tag { position: absolute; left: 8px; top: 8px; padding: 3px 8px; border-radius: 5px; font-size: .8em; font-weight: 600; color: #17120c; background: var(--hi); }
+  #cb .fl { display: flex; align-items: center; gap: 12px; height: 100%; padding-bottom: 6px; }
+  #cb .fl img { width: 52px; height: 52px; flex: none; }
+  #cb .fl div { min-width: 0; }
+  #cb .fl b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; word-break: break-all; font-weight: 500; color: var(--hi); }
+  #cb .fl small { display: block; margin-top: 3px; color: var(--mut); }
+  #cb .ft { flex: none; display: flex; align-items: center; gap: 7px; height: 34px; padding: 0 14px; color: var(--mut); font-size: .8em; }
+  #cb .ft svg { width: 14px; height: 14px; }
+  #cb .ft .in { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  #cb .ft .tm { margin-left: auto; flex: none; font-variant-numeric: tabular-nums; }
+  #cb .bd.pic + .ft { position: absolute; left: 0; right: 0; bottom: 0; height: 28px; color: var(--tx); background: rgba(23,18,12,.82); }
+
+  /* press and hold: the card becomes its buttons, side by side */
+  #cb .ov { position: absolute; inset: 0; z-index: 3; display: flex; gap: 2px; background: #000; opacity: 0; pointer-events: none; transition: opacity .14s; }
+  #cb .cd.tl .ov { opacity: 1; pointer-events: auto; }
+  #cb .ob { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: var(--hi); background: var(--s2); font-size: .92em; font-weight: 600; }
+  #cb .ob i svg { width: 24px; height: 24px; stroke-width: 2; }
+  #cb .ob:active { background: var(--s3); }
+  #cb .ob.ps, #cb .ov:not(.four) .ob.cp { background: var(--acc); color: var(--ink); }
+  #cb .ob.ps:active, #cb .ov:not(.four) .ob.cp:active { opacity: .7; }
+  #cb .ob.dl { color: var(--red); }
+  /* a picture's card has four: paste, show in Finder, copy, delete, in two rows */
+  #cb .ov.four { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+  #cb .ov.four .ob { gap: 3px; font-size: .86em; }
+  #cb .ov.four .ob i svg { width: 20px; height: 20px; }
+
+  #cb .ok { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; background: var(--acc); color: var(--ink); font-size: 1.15em; font-weight: 700;
+            opacity: 0; pointer-events: none; transition: opacity .2s; }
+  #cb .ok.on { opacity: 1; }
+
+  #cb .em { flex: 1; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--mut); text-align: center; padding: 20px; }
+  #cb .em b { color: var(--tx); font-weight: 500; font-size: 1.1em; }
+  #cb.empty .em { display: flex; }
+  #cb.empty .sc, #cb.empty .clr { display: none; }
+  @media (max-width: 520px) { #cb .gr { grid-template-columns: repeat(2, minmax(0, 1fr)); } #cb .cd { height: 124px; } }
+  /* card size, chosen in Customise */
+  #cb.sm .gr { grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); }
+  #cb.sm .cd { height: 108px; } #cb.sm .tx { -webkit-line-clamp: 3; font-size: .92em; }
+  #cb.lg .gr { grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); }
+  #cb.lg .cd { height: 188px; } #cb.lg .tx { -webkit-line-clamp: 6; font-size: 1.08em; }
+  @media (max-width: 520px) { #cb.sm .gr { grid-template-columns: repeat(3, minmax(0, 1fr)); } #cb.lg .gr { grid-template-columns: minmax(0, 1fr); } }
+  @media (prefers-reduced-motion: reduce) { #cb * { transition: none !important; } }
+</style>
+<div id="cb">
+  <div class="hd"><b>Clipboard</b><span class="n"></span><div class="clr" role="button"></div></div>
+  <div class="sc"><div class="gr"></div></div>
+  <div class="em"><b>Copy something on your __KIND__</b><span>Text, pictures, files, folders and new screenshots show up here.</span></div>
+</div>
+<script>
+(() => {
+  'use strict';
+  // Codes for MyDock on the Mac: id*10 + 1 paste, 2 copy, 3 delete, 4 show in Finder; 8 clear all; 9 make sure it runs.
+  const HOLD_MS = 450, MOVE_PX = 10, RUN_GAP = 40, CONF_MS = 3000, POLL_MS = 30000;
+  const R = document.getElementById('cb'), GR = R.querySelector('.gr'), N = R.querySelector('.n'), CLR = R.querySelector('.clr');
+  const P = {
+    text: '<path d="M4 6h16M4 12h16M4 18h10"/>',
+    image: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5L5 20"/>',
+    file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
+    folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+    shot: '<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/>',
+    copy: '<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+    paste: '<rect x="8" y="3" width="8" height="4" rx="1.2"/><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/>',
+    finder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="2.6"/><path d="M14 15l2 2"/>',
+    trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>',
+  };
+  const svg = (n) => '<svg viewBox="0 0 24 24">' + P[n] + '</svg>';
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  CLR.innerHTML = svg('trash') + '<em>Clear</em>';
+
+  // ---------- sending: one request per action, a little apart ----------
+  const Q = []; let qT = 0, lastRun = -1e9;
+  function send(c) { if (c === 9 && Q.length) return; Q.push(c); pump(); }
+  function pump() {
+    if (qT || !Q.length) return;
+    const wait = lastRun + RUN_GAP - performance.now();
+    if (wait > 0) { qT = setTimeout(() => { qT = 0; pump(); }, wait); return; }
+    lastRun = performance.now();
+    try { mydock.act('clip', Q.shift()); } catch (e) {}
+    if (Q.length) pump();
+  }
+
+  // ---------- drawing ----------
+  let items = [], dataAt = -1, tools = null, pendingRender = false;
+  const gone = new Map(); // id -> when deleted here, so an older push cannot bring it back
+  const els = new Map();  // id -> { el, sig }
+  function ago(t) {
+    const s = Math.max(0, (Date.now() - t) / 1000);
+    if (s < 45) return 'now';
+    if (s < 3600) return Math.round(s / 60) + 'm';
+    if (s < 86400) return Math.round(s / 3600) + 'h';
+    return Math.round(s / 86400) + 'd';
+  }
+  // a copied picture or a picture file (a screenshot): shown big, and can be shown in Finder
+  const isPic = (it) => it.kind === 'image' || (it.kind === 'files' && it.n === 1 && !!it.thumb && /\.jpg$/.test(it.thumb));
+  function body(it) {
+    if (it.kind === 'text') return '<div class="bd"><div class="tx">' + esc(it.text) + '</div></div>';
+    if (isPic(it))
+      return '<div class="bd pic">' + (it.thumb ? '<img alt="" decoding="async" draggable="false" src="' + it.thumb + '">' : '') +
+        (it.shot ? '<span class="tag">Screenshot</span>' : '') + '</div>';
+    return '<div class="bd"><div class="fl">' + (it.thumb ? '<img alt="" decoding="async" draggable="false" src="' + it.thumb + '">' : svg(it.dir ? 'folder' : 'file')) +
+      '<div><b>' + esc(it.name) + '</b>' + (it.n > 1 ? '<small>and ' + (it.n - 1) + ' more</small>' : '') + '</div></div></div>';
+  }
+  function kindIcon(it) { return it.shot ? 'shot' : it.kind === 'text' ? 'text' : it.kind === 'image' ? 'image' : it.dir ? 'folder' : 'file'; }
+  function info(it) {
+    if (it.kind === 'files' && it.n === 1 && it.thumb && /\.jpg$/.test(it.thumb)) return esc(it.name);
+    return esc(it.info || '');
+  }
+  const ob = (cls, a, icon, label) => '<div class="ob ' + cls + '" data-a="' + a + '"><i>' + svg(icon) + '</i>' + label + '</div>';
+  function make(it) {
+    const el = document.createElement('div');
+    el.className = 'cd'; el.dataset.id = it.id;
+    const tools = isPic(it)
+      ? '<div class="ov four">' + ob('ps', 1, 'paste', 'Paste') + ob('fd', 4, 'finder', '__FILES__') + ob('cp', 2, 'copy', 'Copy') + ob('dl', 3, 'trash', 'Delete') + '</div>'
+      : '<div class="ov">' + ob('cp', 2, 'copy', 'Copy') + ob('dl', 3, 'trash', 'Delete') + '</div>';
+    el.innerHTML = body(it) + '<div class="ft">' + svg(kindIcon(it)) + '<span class="in">' + info(it) + '</span><span class="tm"></span></div>' +
+      tools + '<div class="ok">Pasted</div>';
+    return el;
+  }
+  function render() {
+    const now = Date.now();
+    for (const [id, t] of gone) if (now - t > 8000) gone.delete(id);
+    const list = items.filter((it) => !gone.has(it.id) && kinds.includes(isPic(it) ? 'image' : it.kind));
+    R.classList.toggle('empty', !list.length);
+    N.textContent = list.length ? String(list.length) : '';
+    const keep = new Set();
+    let prev = null;
+    for (const it of list) {
+      keep.add(it.id);
+      const sig = it.t + '|' + it.kind + '|' + (it.n || 0) + '|' + (it.info || '') + '|' + (it.name || '') + '|' + (it.thumb || '') + '|' + (it.shot ? 1 : 0);
+      let e = els.get(it.id);
+      if (!e || e.sig !== sig) {
+        const el = make(it);
+        if (e) e.el.replaceWith(el);
+        e = { el, sig, tm: el.querySelector('.tm') };
+        els.set(it.id, e);
+      }
+      e.tm.textContent = ago(it.t);
+      const want = prev ? prev.nextSibling : GR.firstChild;
+      if (want !== e.el) GR.insertBefore(e.el, want);
+      prev = e.el;
+    }
+    for (const [id, e] of els) if (!keep.has(id)) { e.el.remove(); els.delete(id); }
+  }
+
+  // what the person chose to see here (Customise)
+  let kinds = ['text', 'image', 'files'];
+  mydock.on('config', (c) => {
+    const o = c.clipboard || {};
+    kinds = o.kinds || kinds;
+    R.classList.toggle('sm', o.size === 'small'); R.classList.toggle('lg', o.size === 'large');
+    const pg = (c.pages || []).find((x) => x.id === 'clipboard');
+    R.querySelector('.hd b').textContent = (pg && pg.title) || 'Clipboard';
+    if (!tools) render(); else pendingRender = true;
+  });
+
+  mydock.on('push', (p) => {
+    const d = p && p.clipboard && p.clipboard.data;
+    if (!d || !Array.isArray(d.items)) return;
+    if (d.at === dataAt) return;
+    dataAt = d.at; items = d.items;
+    if (!tools) render(); else pendingRender = true;
+  });
+
+  // ---------- touch: tap = paste on the Mac; press and hold = copy / delete (a picture: also paste / show in Finder) ----------
+  let press = null, swallowUp = false, clrT = 0;
+  function closeTools() { if (tools) { tools.classList.remove('tl'); tools = null; } if (pendingRender) { pendingRender = false; render(); } }
+  R.addEventListener('pointerdown', (ev) => {
+    if (ev.button > 0) return;
+    swallowUp = false;
+    const ob = ev.target.closest('.ob');
+    if (tools && !(ob && tools.contains(ob))) { closeTools(); swallowUp = true; return; }
+    if (ob) { press = { ob, x: ev.clientX, y: ev.clientY }; return; }
+    const cd = ev.target.closest('.cd');
+    if (!cd) return;
+    cd.classList.add('dn');
+    press = { cd, x: ev.clientX, y: ev.clientY, held: false,
+      t: setTimeout(() => { if (!press || press.cd !== cd) return; press.held = true; cd.classList.remove('dn'); tools = cd; cd.classList.add('tl'); try { navigator.vibrate && navigator.vibrate(12); } catch (e) {} }, HOLD_MS) };
+  });
+  R.addEventListener('pointermove', (ev) => {
+    if (!press || press.held) return;
+    if (Math.abs(ev.clientX - press.x) > MOVE_PX || Math.abs(ev.clientY - press.y) > MOVE_PX) cancelPress();
+  });
+  function cancelPress() { if (!press) return; clearTimeout(press.t); if (press.cd) press.cd.classList.remove('dn'); press = null; }
+  R.addEventListener('pointercancel', cancelPress);
+  R.addEventListener('pointerup', (ev) => {
+    if (swallowUp) { swallowUp = false; return; }
+    const p = press; press = null;
+    if (!p) return;
+    clearTimeout(p.t);
+    if (p.ob) {
+      const cd = p.ob.closest('.cd'), id = +cd.dataset.id, a = +p.ob.dataset.a;
+      closeTools();
+      send(id * 10 + a);
+      if (a === 3) { gone.set(id, Date.now()); cd.classList.add('go'); setTimeout(render, 200); }
+      else flash(cd, a === 1 ? 'Pasted' : a === 4 ? 'Shown in __FILES__' : 'Copied');
+      return;
+    }
+    p.cd.classList.remove('dn');
+    if (p.held) return;
+    const id = +p.cd.dataset.id;
+    send(id * 10 + 1);
+    flash(p.cd, 'Pasted');
+  });
+  function flash(cd, txt) {
+    const ok = cd.querySelector('.ok'); ok.textContent = txt; ok.classList.add('on'); cd.classList.add('hot');
+    setTimeout(() => { ok.classList.remove('on'); cd.classList.remove('hot'); }, 900);
+  }
+  CLR.addEventListener('click', () => {
+    if (CLR.classList.contains('cf')) {
+      clearTimeout(clrT); CLR.classList.remove('cf'); CLR.innerHTML = svg('trash') + '<em>Clear</em>';
+      for (const it of items) gone.set(it.id, Date.now());
+      render(); send(8); return;
+    }
+    CLR.classList.add('cf'); CLR.innerHTML = svg('trash') + '<em>Clear all?</em>';
+    clrT = setTimeout(() => { CLR.classList.remove('cf'); CLR.innerHTML = svg('trash') + '<em>Clear</em>'; }, CONF_MS);
+  });
+  R.addEventListener('contextmenu', (ev) => ev.preventDefault());
+  R.addEventListener('dragstart', (ev) => ev.preventDefault());
+  R.addEventListener('selectstart', (ev) => ev.preventDefault());
+
+  // ---------- while on screen: tell the Mac, and keep the times fresh ----------
+  let inView = !('IntersectionObserver' in window), shown = false, pollT = 0;
+  function onShow() {
+    const v = inView && document.visibilityState !== 'hidden';
+    if (v === shown) return;
+    shown = v; clearInterval(pollT); pollT = 0;
+    if (v) { send(9); render(); pollT = setInterval(() => { send(9); if (!tools) render(); }, POLL_MS); }
+  }
+  if (!inView) new IntersectionObserver((es) => { inView = es[es.length - 1].isIntersecting; onShow(); }).observe(R);
+  document.addEventListener('visibilitychange', onShow);
+  onShow();
+})();
+</script>
