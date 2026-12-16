@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key><string>com.mydock.mac</string>
+	<key>CFBundleName</key><string>MyDock</string>
+	<key>CFBundleDisplayName</key><string>MyDock</string>
+	<key>CFBundleExecutable</key><string>MyDock</string>
+	<key>CFBundleIconFile</key><string>AppIcon</string>
+	<key>CFBundlePackageType</key><string>APPL</string>
+	<key>CFBundleShortVersionString</key><string>__VER__</string>
+	<key>CFBundleVersion</key><string>__BUILD__</string>
+	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+	<key>LSMinimumSystemVersion</key><string>13.0</string>
+	<key>LSUIElement</key><true/>
+	<key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
+	<key>NSHighResolutionCapable</key><true/>
+	<key>NSSupportsAutomaticTermination</key><false/>
+	<key>NSSupportsSuddenTermination</key><true/>
+	<key>NSLocalNetworkUsageDescription</key><string>MyDock uses your network to talk to your phone over Wi‑Fi, when you switch that on in Customise.</string>
+	<key>NSBonjourServices</key><array><string>_mydock._tcp</string></array>
+	<key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
+	<key>NSHumanReadableCopyright</key><string>MyDock — your phone as a Mac dock</string>
+</dict>
+</plist>
