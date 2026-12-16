@@ -1,0 +1,95 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- MyDock for Windows: a tray app (raw Win32, no WinForms) with the phone's web server, Wi‑Fi, and Customise in WebView2.
+       Built on the Mac with tools/build-windows.sh (win-arm64 and win-x64). -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net9.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RootNamespace>MyDock</RootNamespace>
+    <AssemblyName>MyDock</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>build-assets/MyDock.ico</ApplicationIcon>
+    <Version>1.0.0</Version>
+    <DefineConstants>$(DefineConstants);WINDOWS</DefineConstants>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <UseSystemResourceKeys>true</UseSystemResourceKeys>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <!-- the WebView2 managed wrapper uses classic COM interop -->
+    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+    <WebView2LoaderPreference>Dynamic</WebView2LoaderPreference>
+    <!-- IL2050: COM interfaces are kept (this assembly is not trimmed, TrimMode partial) -->
+    <NoWarn>$(NoWarn);CA1416;CS8981;IL2050</NoWarn>
+  </PropertyGroup>
+
+  <!-- what tools/build-windows.sh publishes: one self-contained, trimmed, compressed exe -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>partial</TrimMode>
+    <DebuggerSupport>false</DebuggerSupport>
+    <EventSourceSupport>false</EventSourceSupport>
+    <HttpActivityPropagationSupport>false</HttpActivityPropagationSupport>
+    <MetadataUpdaterSupport>false</MetadataUpdaterSupport>
+    <StackTraceSupport>true</StackTraceSupport>
+    <DebugType>none</DebugType>
+    <SuppressTrimAnalysisWarnings>false</SuppressTrimAnalysisWarnings>
+    <PublishDocumentationFiles>false</PublishDocumentationFiles>
+    <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
+    <AllowedReferenceRelatedFileExtensions>none</AllowedReferenceRelatedFileExtensions>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
+    <PackageReference Include="QRCoder" Version="1.6.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- src/Core and src/Win come in by default; the console build for tests on the Mac has its own project -->
+    <Compile Remove="dev/**" />
+    <TrimmerRootAssembly Include="Microsoft.Web.WebView2.Core" />
+    <!-- only the PNG QR code is used: the rest of QRCoder (and the XML and code-page libraries it pulls in) goes -->
+    <TrimmableAssembly Include="QRCoder" />
+    <RuntimeHostConfigurationOption Include="System.Net.SocketsHttpHandler.Http3Support" Value="false" Trim="true" />
+  </ItemGroup>
+
+  <!-- native files MyDock does not use: HTTP/3 (msquic) and the optional garbage collectors -->
+  <Target Name="DropUnusedNative" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Filename)%(Extension)' == 'msquic.dll' Or '%(Filename)%(Extension)' == 'clrgc.dll' Or '%(Filename)%(Extension)' == 'clrgcexp.dll'" />
+    </ItemGroup>
+  </Target>
+
+  <!-- the WebView2 package also adds its WPF and WinForms controls; MyDock hosts the core control in its own window -->
+  <Target Name="DropWebView2Controls" BeforeTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <Reference Remove="@(Reference)" Condition="'%(Filename)' == 'Microsoft.Web.WebView2.Wpf' Or '%(Filename)' == 'Microsoft.Web.WebView2.WinForms'" />
+    </ItemGroup>
+  </Target>
+
+  <!-- the shared web files, the defaults and the phone app go inside the exe -->
+  <PropertyGroup>
+    <WebRoot>$(MSBuildThisFileDirectory)../web/</WebRoot>
+    <DefaultsFile Condition="Exists('$(WebRoot)defaults.windows.json')">$(WebRoot)defaults.windows.json</DefaultsFile>
+    <DefaultsFile Condition="'$(DefaultsFile)' == ''">$(MSBuildThisFileDirectory)defaults.windows.json</DefaultsFile>
+    <ApkDir>$(MSBuildThisFileDirectory)../build/</ApkDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="$(WebRoot)phone/*" LogicalName="web/phone/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(WebRoot)customise/*" LogicalName="web/customise/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(DefaultsFile)" LogicalName="web/defaults.json" />
+    <!-- licences of the work by others inside: the shared files' and this exe's own (update the second with the packages) -->
+    <EmbeddedResource Include="$(WebRoot)THIRD-PARTY.txt" LogicalName="web/THIRD-PARTY.txt" />
+    <EmbeddedResource Include="THIRD-PARTY.txt" LogicalName="THIRD-PARTY.txt" />
+    <EmbeddedResource Include="$(ApkDir)MyDock.apk" LogicalName="apk/MyDock.apk" Condition="Exists('$(ApkDir)MyDock.apk')" />
+    <EmbeddedResource Include="$(ApkDir)apk-version.txt" LogicalName="apk/apk-version.txt" Condition="Exists('$(ApkDir)apk-version.txt')" />
+  </ItemGroup>
+</Project>
