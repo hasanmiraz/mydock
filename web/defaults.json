@@ -1,0 +1,163 @@
+{
+  "version": 1,
+  "pages": [
+    {
+      "id": "shortcuts",
+      "title": "Shortcuts",
+      "enabled": true
+    },
+    {
+      "id": "apps",
+      "title": "Running apps",
+      "enabled": true
+    },
+    {
+      "id": "clipboard",
+      "title": "Clipboard",
+      "enabled": true
+    }
+  ],
+  "homePage": "apps",
+  "shortcuts": {
+    "columns": 4,
+    "keys": [
+      {
+        "id": "claude",
+        "label": "Claude",
+        "color": "#d97757",
+        "icon": "asterisk",
+        "action": {
+          "type": "app",
+          "app": "Claude",
+          "bundle": "com.anthropic.claudefordesktop"
+        }
+      },
+      {
+        "id": "vscode",
+        "label": "VS Code",
+        "color": "#2f80ed",
+        "icon": "notebook-pen",
+        "action": {
+          "type": "vscode"
+        }
+      },
+      {
+        "id": "terminal",
+        "label": "Terminal",
+        "color": "#4b5563",
+        "icon": "keyboard",
+        "action": {
+          "type": "app",
+          "app": "Terminal",
+          "bundle": "com.apple.Terminal"
+        }
+      },
+      {
+        "id": "githubdesktop",
+        "label": "GitHub Desktop",
+        "color": "#6e40c9",
+        "icon": "github",
+        "action": {
+          "type": "app",
+          "app": "GitHub Desktop",
+          "bundle": "com.github.GitHubClient"
+        }
+      },
+      {
+        "id": "browser",
+        "label": "Browser",
+        "color": "#0ea5e9",
+        "icon": "globe",
+        "action": {
+          "type": "chrome"
+        }
+      },
+      {
+        "id": "whatsapp",
+        "label": "WhatsApp",
+        "color": "#25d366",
+        "icon": "phone",
+        "action": {
+          "type": "app",
+          "app": "WhatsApp",
+          "bundle": "net.whatsapp.WhatsApp"
+        }
+      },
+      {
+        "id": "discordapp",
+        "label": "Discord",
+        "color": "#5865f2",
+        "icon": "message-square",
+        "action": {
+          "type": "app",
+          "app": "Discord",
+          "bundle": "com.hnc.Discord"
+        }
+      },
+      {
+        "id": "obs",
+        "label": "OBS",
+        "color": "#302e31",
+        "icon": "clapperboard",
+        "action": {
+          "type": "app",
+          "app": "OBS",
+          "bundle": "com.obsproject.obs-studio"
+        }
+      },
+      {
+        "id": "files",
+        "label": "Finder",
+        "color": "#e5b84b",
+        "icon": "folder",
+        "action": {
+          "type": "open",
+          "path": "~"
+        }
+      },
+      {
+        "id": "monitor",
+        "label": "Activity Monitor",
+        "color": "#22c55e",
+        "icon": "chart-column",
+        "action": {
+          "type": "app",
+          "app": "Activity Monitor",
+          "bundle": "com.apple.ActivityMonitor"
+        }
+      },
+      {
+        "id": "settings",
+        "label": "Settings",
+        "color": "#94a3b8",
+        "icon": "settings",
+        "action": {
+          "type": "app",
+          "app": "System Settings",
+          "bundle": "com.apple.systempreferences"
+        }
+      }
+    ]
+  },
+  "apps": {
+    "pins": [],
+    "stats": true,
+    "weather": true
+  },
+  "clipboard": {
+    "keep": 20,
+    "screenshots": true
+  },
+  "phone": {
+    "idleReturnSec": 90,
+    "idleDimMin": 5,
+    "notifications": true,
+    "vibrate": true,
+    "night": {
+      "enabled": true,
+      "start": "00:30",
+      "end": "07:30",
+      "brightness": 0.02
+    }
+  }
+}

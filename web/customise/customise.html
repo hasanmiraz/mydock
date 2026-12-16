@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="dark">
+<title>Customise MyDock</title>
+<style>
+  /* --acc, --ink and --lit follow the accent the person chooses (accent() below), as on the phone */
+  :root { --acc: #ff8a3d; --ink: #17120c; --lit: #ff8a3d; --bg: #141311; --s1: #1f1d1a; --s2: #2c2925; --s3: #3b3732; --line: #2c2925; --hi: #f6f1e9; --tx: #d9d4cc; --mut: #9a9288; --red: #ff7b6e; --warn: #ffd257; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--tx); font: 13px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
+  /* the sections along the top, the phone at the left, what is being changed at the right: fits any window from 900 px up */
+  :root { --aside: clamp(360px, 44vw, 680px); }
+  body { display: grid; grid-template: "nav nav" auto "aside main" minmax(0, 1fr) / var(--aside) minmax(0, 1fr); height: 100vh; overflow: hidden; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  [hidden] { display: none !important; }
+
+  nav { grid-area: nav; display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; padding: 10px 22px 0; border-bottom: 1px solid var(--line); }
+  nav h1 { font-size: 17px; color: var(--hi); margin: 0 18px 0 0; font-weight: 800; letter-spacing: -.02em; }
+  nav a { padding: 8px 12px; color: var(--mut); cursor: default; font-weight: 600; border-radius: 6px; }
+  nav a:hover { color: var(--hi); }
+  nav a.on { color: var(--ink); background: var(--acc); }
+  nav .grow { flex: 1; }
+  nav .st { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 16px; font-size: 12px; color: var(--mut); }
+  nav .st i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: var(--s3); margin-right: 6px; }
+  nav .st i.ok { background: #6fcf74; } nav .st i.bad { background: var(--warn); }
+  nav .st a { padding: 0; color: var(--lit); background: none; text-decoration: underline; cursor: pointer; }
+  /* one tab per page of the phone */
+  #navPages { flex: 0 0 100%; display: flex; gap: 2px; margin-top: 8px; overflow-x: auto; scrollbar-width: none; }
+  #navPages::-webkit-scrollbar { display: none; }
+  #navPages a { flex: none; margin: 0; max-width: 170px; padding: 7px 12px 9px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; color: var(--tx); border-radius: 0; box-shadow: none; }
+  #navPages a.on { color: var(--hi); background: none; box-shadow: inset 0 -3px 0 var(--lit); }
+  #navPages a.no { opacity: .5; }
+
+  main { grid-area: main; overflow-y: auto; padding: 20px 26px 90px; }
+  h2 { font-size: 22px; color: var(--hi); margin: 0 0 4px; font-weight: 700; letter-spacing: -.02em; }
+  .sub { color: var(--mut); margin: 0 0 18px; }
+  h3 { font-size: 14px; color: var(--hi); margin: 24px 0 8px; font-weight: 700; }
+  .card { background: var(--s1); border-radius: 8px; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 11px 14px; border-top: 1px solid var(--bg); min-height: 46px; }
+  .row:first-child { border-top: 0; }
+  .row > label:first-child, .row > .lb { flex: 1 1 150px; min-width: 0; }
+  .row > :last-child { margin-left: auto; } /* a control that wraps stays at the right */
+  .row small { display: block; color: var(--mut); }
+  input[type=text], input[type=password], input[type=number], input[type=time], select, textarea { background: var(--bg); border: 1px solid var(--s3); border-radius: 5px; padding: 6px 9px; outline: none; }
+  input:focus, select:focus, textarea:focus { border-color: var(--lit); }
+  input[type=number] { width: 84px; }
+  input[type=radio] { accent-color: var(--lit); }
+  textarea { width: 100%; min-height: 70px; resize: vertical; font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+  .sw { position: relative; width: 40px; height: 22px; flex: none; }
+  .sw input { opacity: 0; position: absolute; inset: 0; margin: 0; z-index: 1; }
+  .sw span { position: absolute; inset: 0; border-radius: 5px; background: var(--s3); transition: background .15s; }
+  .sw span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 15px; height: 16px; border-radius: 3px; background: var(--mut); transition: transform .15s, background .15s; }
+  .sw input:checked + span { background: var(--acc); }
+  .sw input:checked + span::after { transform: translateX(19px); background: var(--ink); }
+  .sw input:focus-visible + span, .btn:focus-visible, .acc button:focus-visible { outline: 2px solid var(--lit); outline-offset: 2px; }
+  .btn { background: var(--s2); border: 0; border-radius: 5px; padding: 7px 13px; cursor: default; white-space: nowrap; font-weight: 500; }
+  .btn:hover { background: var(--s3); }
+  .btn.pri { background: var(--acc); color: var(--ink); font-weight: 700; }
+  .btn.pri:disabled { background: var(--s2); color: var(--mut); opacity: 1; }
+  .btn.dng { color: var(--red); }
+  .home { display: flex; align-items: center; gap: 6px; color: var(--mut); }
+
+  /* the accent */
+  .acc { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; padding: 12px; }
+  .acc button, .acc label { position: relative; height: 62px; padding: 8px 10px; border: 0; border-radius: 6px; background: var(--c); color: var(--ci); text-align: left; font-weight: 700; display: flex; align-items: flex-end; cursor: default; }
+  .acc .on::after { content: ""; position: absolute; top: 9px; right: 10px; width: 6px; height: 11px; border: solid var(--ci); border-width: 0 3px 3px 0; transform: rotate(45deg); }
+  .acc input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+
+  /* shortcuts editor: the same blocks as on the phone */
+  .kgrid { display: grid; gap: 5px; padding: 10px; background: #000; border-radius: 8px; }
+  .kk { position: relative; aspect-ratio: 1.6; border-radius: 7px; display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 3px; padding: 8px 9px;
+    background: var(--s1); font-size: 11.5px; font-weight: 600; color: var(--hi); overflow: hidden; cursor: default; }
+  .kk .pic { width: 26px; height: 26px; flex: none; display: grid; place-items: center; border-radius: 6px; background: var(--k); color: #fff; }
+  .kk .pic.dk { color: #17120c; } .kk .pic.im { background: none; }
+  .kk svg { width: 16px; height: 16px; }
+  .kk .ki { width: 26px; height: 26px; object-fit: contain; pointer-events: none; }
+  .kk > span { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.2; }
+  .kk.sel { outline: 2px solid var(--lit); outline-offset: 1px; }
+  .kgrid.own { grid-auto-flow: row dense; }
+  .kgrid.own .kk { aspect-ratio: auto; min-width: 0; min-height: 0; padding: 6px 8px; }
+  .kk.wd .pic { background: none; color: var(--kl, var(--lit)); width: 18px; height: 18px; } .kk.wd { background: var(--s2); }
+  .kk.sp { background: none; box-shadow: inset 0 0 0 1px var(--s2); color: var(--mut); } .kk.sp .pic { background: none; color: var(--mut); }
+  .kk .rz { position: absolute; right: 0; bottom: 0; width: 22px; height: 22px; cursor: nwse-resize; display: none; touch-action: none; background: linear-gradient(135deg, transparent 50%, var(--acc) 50%); }
+  .kk.sel .rz { display: block; }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; padding: 10px; }
+  .chips .btn { display: flex; align-items: center; gap: 6px; padding: 6px 10px; font-size: 12px; }
+  .chips svg { width: 14px; height: 14px; }
+  .step { display: flex; align-items: center; gap: 6px; } .step b { min-width: 14px; text-align: center; font-weight: 600; color: var(--hi); }
+  .step .btn, .ud .btn { padding: 4px 9px; } .ud { display: flex; gap: 4px; } .btn:disabled { opacity: .35; }
+  .pins .btns { display: flex; gap: 4px; }
+  .kk.add { background: var(--s2); color: var(--mut); } .kk.add .pic { background: none; color: var(--hi); }
+  .kk.drag { opacity: .35; }
+  .kk.over { box-shadow: inset 5px 0 0 var(--lit); }
+  .edit { margin-top: 14px; }
+  .edit .row > .lb { flex: 0 0 110px; }
+  .edit .row > :nth-child(2) { flex: 1; }
+  .icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); gap: 3px; max-height: 176px; overflow-y: auto; padding: 4px 0; }
+  .icons div { height: 34px; border-radius: 5px; display: flex; align-items: center; justify-content: center; color: var(--tx); }
+  .icons div:hover { background: var(--s2); }
+  .icons div.on { background: var(--acc); color: var(--ink); }
+  .icons svg { width: 18px; height: 18px; }
+  .colors { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+  .colors i { width: 24px; height: 24px; border-radius: 5px; }
+  .colors i.on { box-shadow: 0 0 0 2px var(--s1), 0 0 0 4px var(--hi); }
+  .colors .btn { padding: 4px 10px; } .colors .btn.on { background: var(--acc); color: var(--ink); }
+  input[type=color] { width: 30px; height: 28px; padding: 0; border: 0; background: none; }
+  .apps { max-height: 210px; overflow-y: auto; margin-top: 6px; background: var(--bg); border-radius: 5px; }
+  .apps div { display: flex; align-items: center; gap: 8px; padding: 5px 8px; cursor: default; }
+  .apps div:hover { background: var(--s2); }
+  .apps div.on { background: var(--s3); color: var(--hi); box-shadow: inset 4px 0 0 var(--lit); }
+  .apps img { width: 20px; height: 20px; }
+  .apps small { color: var(--mut); margin-left: auto; }
+  .pins div { display: flex; align-items: center; justify-content: space-between; padding: 8px 14px; border-top: 1px solid var(--bg); }
+  .pins div:first-child { border-top: 0; }
+  .muted { color: var(--mut); padding: 12px 14px; }
+
+  aside { grid-area: aside; padding: 22px; display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; overflow-y: auto; background: #0c0b0a; }
+  aside .ph { position: relative; flex: none; width: 100%; aspect-ratio: 20 / 9; border-radius: 16px; background: #000; box-shadow: 0 0 0 5px var(--s3); overflow: hidden; }
+  aside .ph.up { aspect-ratio: 9 / 20; width: min(58%, calc((100vh - 250px) * .45)); align-self: center; }
+  aside .ph.up iframe { width: 393px; height: 873px; }
+  aside iframe { position: absolute; left: 0; top: 0; border: 0; width: 873px; height: 393px; transform-origin: 0 0; background: #000; }
+  aside .tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+  aside .tabs .btn { padding: 5px 10px; font-size: 12px; }
+  aside .tabs .btn.on { background: var(--hi); color: #17120c; }
+  aside p { color: var(--mut); margin: 0; font-size: 12px; }
+
+  .bar { position: fixed; left: var(--aside); right: 0; bottom: 0; display: flex; gap: 8px; align-items: center; padding: 12px 26px; background: var(--bg); border-top: 1px solid var(--line); }
+  .bar .msg { color: var(--mut); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar .msg.dirty { color: var(--warn); }
+</style>
+</head>
+<body>
+<nav>
+  <h1>MyDock</h1>
+  <a data-sec="pages" class="on">Pages</a>
+  <a data-sec="look">Look</a>
+  <a data-sec="phone">Phone</a>
+  <a data-sec="wifi" data-feat="wifi">Wi‑Fi</a>
+  <div class="grow"></div>
+  <div class="st"><div><i id="stPhone"></i><span id="stPhoneT">…</span></div><div data-feat="ax"><i id="stAx"></i><span id="stAxT">…</span></div><div id="stVer"></div></div>
+  <div id="navPages"></div>
+</nav>
+
+<main>
+  <div id="pgHead" hidden>
+    <h2 id="pgTitle"></h2>
+    <div class="card" style="margin:10px 0 14px">
+      <div class="row"><label for="pgName">Name</label><input type="text" id="pgName" maxlength="24" style="width:200px"></div>
+      <div class="row"><label for="pgOn">Show on the phone</label><div class="sw"><input type="checkbox" id="pgOn"><span></span></div></div>
+      <div class="row" id="pgDelRow"><span class="lb">Delete this page<small>With every tile on it</small></span><button class="btn dng" id="pgDel">Delete page</button></div>
+    </div>
+  </div>
+  <section data-sec="pages">
+    <h2>Pages</h2>
+    <p class="sub">The phone shows these pages side by side, in this order; swipe to move between them. The home page is where it returns when left alone.</p>
+    <div class="card" id="pagesList"></div>
+    <h3>New page</h3>
+    <div class="card">
+      <div class="row"><span class="lb">Empty page<small>Fill it with your own keys and live tiles</small></span><button class="btn" data-new="empty">Add</button></div>
+      <div class="row"><span class="lb">At a glance<small>Clock, weather, usage, what is playing and your last copies, ready to change</small></span><button class="btn" data-new="glance">Add</button></div>
+    </div>
+    <p class="sub" id="pgFull" style="margin-top:10px" hidden>12 pages of your own is the most.</p>
+  </section>
+
+  <section data-sec="grid" hidden>
+    <p class="sub" id="gSub"></p>
+    <div class="card"><div class="row"><label for="cols">Columns</label><select id="cols"></select></div>
+      <div class="row" id="rowsRow"><label for="rows">Rows<small>More are added when the tiles need them</small></label><select id="rows"></select></div></div>
+    <div class="card chips" id="chips" style="margin-top:10px"></div>
+    <div class="card" style="margin-top:10px"><div class="kgrid" id="kgrid"></div></div>
+    <div class="card edit" id="kedit" hidden>
+      <div class="row" id="rSize"><span class="lb">Size</span><div style="display:flex;gap:18px;flex-wrap:wrap">
+        <div class="step">Width <button class="btn" data-st="w-" aria-label="Narrower">−</button><b id="szW"></b><button class="btn" data-st="w+" aria-label="Wider">+</button></div>
+        <div class="step">Height <button class="btn" data-st="h-" aria-label="Shorter">−</button><b id="szH"></b><button class="btn" data-st="h+" aria-label="Taller">+</button></div></div></div>
+      <div class="row" id="rStat"><span class="lb">Shows</span><select id="kStat"><option value="cpu">Processor (CPU)</option><option value="gpu">Graphics (GPU)</option><option value="mem">Memory</option><option value="net">Network</option></select></div>
+      <div class="row" id="rNote"><span class="lb">Text</span><div><textarea id="kText" maxlength="500" style="font-family:inherit;font-size:13px"></textarea></div></div>
+      <div class="row" id="rNoteZ"><span class="lb">Text size</span><select id="kNoteZ"><option value="small">Small</option><option value="">Medium</option><option value="large">Large</option></select></div>
+      <div class="row" id="rLabel"><span class="lb">Label</span><input type="text" id="kLabel" maxlength="40"></div>
+      <div class="row" id="rDoes"><span class="lb">Does</span>
+        <select id="kType">
+          <option value="app">Opens an app</option>
+          <option value="open">Opens a file, folder or link</option>
+          <option value="command">Runs a command</option>
+          <option value="page">Goes to another page</option>
+          <option value="media" data-feat="media">Plays, pauses or changes the volume</option>
+          <option value="chrome" data-feat="chromeProfiles">Chrome profile picker</option>
+          <option value="vscode" data-feat="vscode">VS Code (new Claude Code session)</option>
+        </select></div>
+      <div class="row" id="rApp"><span class="lb">App</span><div><input type="text" id="kAppQ" placeholder="Search apps…" style="width:100%"><div class="apps" id="appList"></div></div></div>
+      <div class="row" id="rPath"><span class="lb">File, folder or link</span><div style="display:flex;gap:6px"><input type="text" id="kPath" style="flex:1" placeholder="~/Documents or https://…"><button class="btn" id="kPick">Choose…</button></div></div>
+      <div class="row" id="rCmd"><span class="lb">Command</span><div><textarea id="kCmd" spellcheck="false" placeholder="open -a Safari"></textarea><small id="kCmdNote">Runs with /bin/sh in your home folder.</small></div></div>
+      <div class="row" id="rPage"><span class="lb">Page</span><select id="kPage"></select></div>
+      <div class="row" id="rMedia"><span class="lb">Player</span><select id="kMedia"><option value="play">Play or pause</option><option value="next">Next</option><option value="prev">Previous</option><option value="up">Volume up</option><option value="down">Volume down</option><option value="mute">Mute</option></select></div>
+      <div class="row" id="rColor"><span class="lb">Colour</span><div class="colors" id="kColors"></div></div>
+      <div class="row" id="rPic"><span class="lb">Picture</span><div><select id="kPic"><option value="app">The app’s own icon</option><option value="symbol">A symbol</option></select></div></div>
+      <div class="row" style="align-items:flex-start" id="rSym"><span class="lb">Symbol</span><div><input type="text" id="kIconQ" placeholder="Search icons…" style="width:100%"><div class="icons" id="kIcons"></div></div></div>
+      <div class="row"><span class="lb"></span><div style="display:flex;gap:8px"><button class="btn" id="kDup">Duplicate</button><button class="btn dng" id="kDel">Delete</button></div></div>
+    </div>
+  </section>
+
+  <section data-sec="apps" hidden>
+    <p class="sub">Every app open on the <span class="hk">Mac</span>, with its windows. Pin an app on the phone (hold its icon) to keep it first.</p>
+    <h3>Along the top</h3>
+    <div class="card" id="aTop">
+      <div class="row"><label for="aClock">Clock and date</label><div class="sw"><input type="checkbox" id="aClock"><span></span></div></div>
+      <div class="row"><label for="aWeather">Weather<small>From the phone’s location, Open-Meteo</small></label><div class="sw"><input type="checkbox" id="aWeather"><span></span></div></div>
+      <div class="row"><label for="m_cpu">Processor (CPU)</label><div class="sw"><input type="checkbox" id="m_cpu"><span></span></div></div>
+      <div class="row"><label for="m_gpu">Graphics (GPU)</label><div class="sw"><input type="checkbox" id="m_gpu"><span></span></div></div>
+      <div class="row"><label for="m_mem">Memory</label><div class="sw"><input type="checkbox" id="m_mem"><span></span></div></div>
+      <div class="row"><label for="m_net">Network</label><div class="sw"><input type="checkbox" id="m_net"><span></span></div></div>
+    </div>
+    <h3>Pinned apps</h3>
+    <div class="card pins" id="pins"></div>
+  </section>
+
+  <section data-sec="clipboard" hidden>
+    <p class="sub">The <span class="hk">Mac</span>’s recent copies. Tap one on the phone to paste it, hold for more. Password managers’ copies are never kept.</p>
+    <div class="card">
+      <div class="row"><label for="cKeep">How many to keep<small>5 to 100</small></label><input type="number" id="cKeep" min="5" max="100"></div>
+      <div class="row"><label for="cShots">New screenshots<small>Added to the list as they are taken</small></label><div class="sw"><input type="checkbox" id="cShots"><span></span></div></div>
+      <div class="row"><label for="cSize">Card size</label><select id="cSize"><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></div>
+    </div>
+    <h3>Show on the page</h3>
+    <div class="card">
+      <div class="row"><label for="c_text">Text</label><div class="sw"><input type="checkbox" id="c_text"><span></span></div></div>
+      <div class="row"><label for="c_image">Pictures and screenshots</label><div class="sw"><input type="checkbox" id="c_image"><span></span></div></div>
+      <div class="row"><label for="c_files">Files and folders</label><div class="sw"><input type="checkbox" id="c_files"><span></span></div></div>
+    </div>
+  </section>
+
+  <section data-sec="media" hidden>
+    <p class="sub">Play, pause, skip and set the volume of whatever plays on the <span class="hk">Mac</span>.</p>
+    <div class="card">
+      <div class="row"><label for="mPlaying">What is playing<small>The song and the app</small></label><div class="sw"><input type="checkbox" id="mPlaying"><span></span></div></div>
+      <div class="row"><label for="mVolume">Volume</label><div class="sw"><input type="checkbox" id="mVolume"><span></span></div></div>
+      <div class="row"><label for="mOutput">Speaker or headphones in use</label><div class="sw"><input type="checkbox" id="mOutput"><span></span></div></div>
+    </div>
+  </section>
+
+  <section data-sec="look" hidden>
+    <h2>Look</h2>
+    <p class="sub">One accent colour runs through every page on the phone, and this window. Keys keep their own colours; a live tile follows the accent unless you give it one.</p>
+    <div class="card acc" id="accents" role="group" aria-label="Accent colour"></div>
+  </section>
+
+  <section data-sec="phone" hidden>
+    <h2>Phone</h2>
+    <p class="sub">How the phone behaves while it sits by the <span class="hk">Mac</span>.</p>
+    <div class="card">
+      <div class="row"><label for="pIdle">Back to the home page<small>Seconds without a touch (0 = never)</small></label><input type="number" id="pIdle" min="0" max="3600"></div>
+      <div class="row"><label for="pDim">Dim the screen<small>Minutes without a touch (0 = never)</small></label><input type="number" id="pDim" min="0" max="240"></div>
+      <div class="row" data-feat="notifications"><label for="pNotes"><span class="hk">Mac</span> notifications<small>Show the <span class="hk">Mac</span>’s banners on the phone for 3 seconds</small></label><div class="sw"><input type="checkbox" id="pNotes"><span></span></div></div>
+      <div class="row"><label for="pVib">Vibrate on tap</label><div class="sw"><input type="checkbox" id="pVib"><span></span></div></div>
+    </div>
+    <h3>Night</h3>
+    <div class="card">
+      <div class="row"><label for="nOn">Low brightness at night</label><div class="sw"><input type="checkbox" id="nOn"><span></span></div></div>
+      <div class="row"><label>From</label><input type="time" id="nStart"><span style="color:var(--mut)">to</span><input type="time" id="nEnd"></div>
+      <div class="row"><label for="nB">Brightness<small>Percent of the phone’s maximum</small></label><input type="number" id="nB" min="1" max="100"></div>
+    </div>
+  </section>
+
+  <section data-sec="wifi" hidden>
+    <h2>Wi‑Fi</h2>
+    <p class="sub">Use the phone without the cable, on the same Wi‑Fi as this <span class="hk">Mac</span>. The link is encrypted, and a phone needs the password once to pair.</p>
+    <div class="card">
+      <div class="row"><label for="wOn">Allow phones over Wi‑Fi<small id="wOnT">Set a password first</small></label><div class="sw"><input type="checkbox" id="wOn"><span></span></div></div>
+      <div class="row"><span class="lb">Status<small id="wSt">…</small></span></div>
+      <div class="row"><span class="lb"><span class="hk">Mac</span> code<small>The phone shows this code when it pairs: check they match</small></span><b id="wCode" style="font-family:ui-monospace,Menlo,monospace;letter-spacing:1px;color:var(--hi)"></b></div>
+    </div>
+    <h3>Connect with a QR code</h3>
+    <div class="card">
+      <div class="row"><span class="lb">Scan instead of typing the password<small id="qrT">On the phone: MyDock → Scan QR code. The code works once, for 2 minutes</small></span><button class="btn pri" id="qrShow">Show QR code</button></div>
+      <div class="row" id="qrRow" hidden style="justify-content:center;flex-direction:column;gap:10px;padding:18px">
+        <img id="qrImg" alt="QR code for pairing" style="width:220px;height:220px;image-rendering:pixelated;border-radius:8px;background:#fff;padding:10px">
+        <small id="qrLeft" style="color:var(--mut)"></small>
+        <button class="btn" id="qrHide">Hide</button>
+      </div>
+    </div>
+    <h3>Password</h3>
+    <div class="card">
+      <div class="row"><label for="wPw" class="lb">New password<small>6 or more characters. After 3 wrong tries pairing is locked for 30 minutes</small></label>
+        <input type="password" id="wPw" autocomplete="new-password" maxlength="128" style="width:170px">
+        <button class="btn pri" id="wSet">Set password</button></div>
+      <div class="row" id="wPwMsgRow" hidden><small id="wPwMsg"></small></div>
+    </div>
+    <h3>Paired phones</h3>
+    <div class="card" id="wDev"></div>
+  </section>
+</main>
+
+<aside>
+  <div class="ph" id="ph"><iframe id="pv" src="/?preview=1" title="Phone preview"></iframe></div>
+  <div class="tabs" id="pvTabs"></div>
+  <button class="btn" id="pvTurn" style="align-self:flex-start">Turn the phone</button>
+  <p>A live preview of the phone. Taps here do nothing on the <span class="hk">Mac</span>.</p>
+</aside>
+
+<div class="bar">
+  <span class="msg" id="msg">All saved</span>
+  <button class="btn" id="bDefaults" title="Go back to the settings MyDock was installed with">Installer settings</button>
+  <button class="btn" id="bRevert">Revert</button>
+  <button class="btn pri" id="bSave" disabled>Save</button>
+</div>
+
+<script>
+(() => {
+  'use strict';
+  const H = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.mydock;
+  // Mac: WKWebView's message handler (returns a Promise). Windows: the app injects window.mydockHost.call (returns a Promise).
+  const call = (op, data) => window.mydockHost ? window.mydockHost.call(op, data)
+    : H ? H.postMessage({ op, data }) : Promise.reject(new Error('Open this from MyDock on your computer'));
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const COLORS = ['#d97757', '#2f80ed', '#4b5563', '#6e40c9', '#0ea5e9', '#25d366', '#5865f2', '#302e31', '#e5b84b', '#22c55e', '#94a3b8', '#ef4444', '#f97316', '#ec4899', '#14b8a6', '#a3e635'];
+  let KIND = 'Mac', ICONS = {}, saved = null, draft = null, sel = null, apps = null, appIcons = {}, feats = null;
+  let page = null; // the page being edited (its id), or null on the other sections
+  const BUILTIN = ['shortcuts', 'apps', 'clipboard', 'media'];
+  // what can go on a page of one's own: [name, icon, width, height, host feature it needs]
+  const TILES = { key: ['Key', 'plus', 1, 1], clock: ['Clock', 'clock', 2, 1], weather: ['Weather', 'cloud-sun', 2, 1], stat: ['Usage', 'chart-column', 1, 1],
+    media: ['Now playing', 'music', 2, 1, 'media'], volume: ['Volume', 'volume-2', 2, 1, 'media'], clipboard: ['Last copies', 'scroll-text', 2, 2],
+    apps: ['Open apps', 'app-window', 2, 1], note: ['Note', 'type', 2, 1], space: ['Empty space', 'square', 1, 1] };
+  // the accents on offer; any other colour can be picked too
+  const ACCENTS = [['Tangerine', '#ff8a3d'], ['Coral', '#ff6f61'], ['Rose', '#f47bb4'], ['Iris', '#9b8cff'], ['Sky', '#5fa8ff'], ['Lagoon', '#35c2d6'], ['Fern', '#62c96b'], ['Lime', '#c3dd4a'], ['Sun', '#ffcf4a'], ['Sand', '#d8c3a5'], ['Chalk', '#f2ede4']];
+  const STATS = { cpu: 'CPU', gpu: 'GPU', mem: 'Memory', net: 'Network' };
+  const newId = (c) => c + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  const pg = (id) => draft.pages.find((p) => p.id === (id || page));
+  const own = () => { const p = page && pg(); return p && p.custom ? p : null; };
+  const list = () => { const p = own(); return p ? p.tiles : draft.shortcuts.keys; };
+
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  const dirty = () => JSON.stringify(draft) !== JSON.stringify(saved);
+  function changed() {
+    const d = dirty();
+    $('bSave').disabled = !d;
+    $('msg').textContent = d ? 'Unsaved changes' : 'All saved';
+    $('msg').classList.toggle('dirty', d);
+    preview();
+  }
+  function icon(name) {
+    const d = ICONS[name] || ICONS.square || '';
+    return '<svg viewBox="0 0 24 24">' + d.split('|').map((p) => '<path d="' + p + '"/>').join('') + '</svg>';
+  }
+
+  // ---------- the accent: this window follows it too (the same sums as the phone's app.js) ----------
+  function tint(c) {
+    const v = [1, 3, 5].map((i) => parseInt(c.substr(i, 2), 16));
+    const lum = (x) => { const [r, g, b] = x.map((n) => (n /= 255) <= .04045 ? n / 12.92 : Math.pow((n + .055) / 1.055, 2.4)); return .2126 * r + .7152 * g + .0722 * b; };
+    let l = v, n = 0;
+    while (lum(l) < .17 && n++ < 20) l = l.map((x) => x + (255 - x) * .1);
+    return { c, ink: lum(v) > .22 ? '#17120c' : '#ffffff', lit: 'rgb(' + l.map(Math.round).join(',') + ')' };
+  }
+  function accent() {
+    const t = tint(draft.look.accent), st = document.documentElement.style;
+    st.setProperty('--acc', t.c); st.setProperty('--ink', t.ink); st.setProperty('--lit', t.lit);
+  }
+  function renderLook() {
+    const a = draft.look.accent, box = $('accents'), mine = !ACCENTS.some((x) => x[1] === a);
+    accent();
+    if (!box.firstChild) box.innerHTML = ACCENTS.map(([n, c]) => '<button data-c="' + c + '" style="--c:' + c + ';--ci:' + tint(c).ink + '">' + n + '</button>').join('') + '<label>Your own<input type="color" id="accOwn" aria-label="Your own accent colour"></label>';
+    for (const b of box.children) { const on = b.dataset.c ? b.dataset.c === a : mine; b.classList.toggle('on', on); if (b.dataset.c) b.setAttribute('aria-pressed', on); }
+    const l = box.lastChild; l.style.setProperty('--c', mine ? a : '#3b3732'); l.style.setProperty('--ci', mine ? tint(a).ink : '#f6f1e9'); $('accOwn').value = a;
+  }
+  $('accents').addEventListener('click', (e) => { const b = e.target.closest('[data-c]'); if (b) { draft.look.accent = b.dataset.c; renderLook(); changed(); } });
+  $('accents').addEventListener('input', (e) => { if (e.target.id === 'accOwn') { draft.look.accent = e.target.value; renderLook(); changed(); } });
+
+  // ---------- preview ----------
+  const pv = $('pv'), ph = $('ph');
+  let upright = false, pvOn = 'apps';
+  function fit() { const s = ph.clientWidth / (upright ? 393 : 873); pv.style.transform = 'scale(' + s + ')'; }
+  $('pvTurn').addEventListener('click', () => { upright = !upright; ph.classList.toggle('up', upright); fit(); });
+  new ResizeObserver(fit).observe(ph);
+  function preview() { if (draft && pv.contentWindow) pv.contentWindow.postMessage({ t: 'config', config: draft }, location.origin); }
+  pv.addEventListener('load', () => setTimeout(() => { preview(); showPage(pvOn); }, 300));
+  function showPage(id) {
+    pvOn = id;
+    if (pv.contentWindow) pv.contentWindow.postMessage({ t: 'page', id }, location.origin);
+    for (const b of $('pvTabs').children) b.classList.toggle('on', b.dataset.id === id);
+  }
+  function tabs() {
+    $('pvTabs').innerHTML = draft.pages.filter((p) => p.enabled).map((p) => '<button class="btn' + (p.id === pvOn ? ' on' : '') + '" data-id="' + p.id + '">' + esc(p.title) + '</button>').join('');
+  }
+  $('pvTabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) showPage(b.dataset.id); });
+
+  // ---------- sections ----------
+  let sec = 'pages';
+  function nav() {
+    $('navPages').innerHTML = draft.pages.map((p) => '<a class="sub' + (p.enabled ? '' : ' no') + '" data-pg="' + p.id + '">' + esc(p.title) + '</a>').join('');
+    for (const a of document.querySelectorAll('nav a')) a.classList.toggle('on', a.dataset.pg ? a.dataset.pg === page : !page && a.dataset.sec === sec);
+  }
+  /// open(section) or open(null, page id)
+  function open(s, id) {
+    if (id !== page) { sel = null; $('kAppQ').value = ''; $('kIconQ').value = ''; }
+    page = id || null;
+    sec = id ? (id === 'shortcuts' || pg(id).custom ? 'grid' : id) : s;
+    for (const x of document.querySelectorAll('main section')) x.hidden = x.dataset.sec !== sec;
+    document.querySelector('main').scrollTop = 0;
+    render();
+    if (id) showPage(id);
+  }
+  document.querySelector('nav').addEventListener('click', (e) => {
+    const a = e.target.closest('a[data-sec], a[data-pg]');
+    if (a) open(a.dataset.sec, a.dataset.pg);
+  });
+
+  // ---------- render all from the draft ----------
+  const METERS = ['cpu', 'gpu', 'mem', 'net'], KINDS = ['text', 'image', 'files'];
+  function render() {
+    if (page && !pg()) { page = null; sec = 'pages'; for (const x of document.querySelectorAll('main section')) x.hidden = x.dataset.sec !== sec; }
+    nav(); tabs(); renderLook();
+    // pages
+    const last = draft.pages.length - 1;
+    $('pagesList').innerHTML = draft.pages.map((p, i) =>
+      '<div class="row"><div class="ud"><button class="btn" data-up="' + i + '" aria-label="Move up"' + (i ? '' : ' disabled') + '>↑</button><button class="btn" data-down="' + i + '" aria-label="Move down"' + (i < last ? '' : ' disabled') + '>↓</button></div>' +
+      '<span class="lb">' + esc(p.title) + (p.custom ? '<small>Your page · ' + p.tiles.length + (p.tiles.length === 1 ? ' tile' : ' tiles') + '</small>' : '') + '</span>' +
+      '<button class="btn" data-edit="' + p.id + '">Edit</button>' +
+      '<label class="home"><input type="radio" name="home" value="' + p.id + '"' + (draft.homePage === p.id ? ' checked' : '') + (p.enabled ? '' : ' disabled') + '> Home</label>' +
+      '<div class="sw"><input type="checkbox" aria-label="Show ' + esc(p.title) + '" data-page="' + p.id + '"' + (p.enabled ? ' checked' : '') + '><span></span></div></div>').join('');
+    const full = draft.pages.filter((p) => p.custom).length >= 12;
+    for (const b of document.querySelectorAll('[data-new]')) b.disabled = full;
+    $('pgFull').hidden = !full;
+    // the page being edited
+    $('pgHead').hidden = !page;
+    if (page) {
+      const p = pg();
+      $('pgTitle').textContent = p.title || 'My page';
+      if (document.activeElement !== $('pgName')) $('pgName').value = p.title;
+      $('pgOn').checked = p.enabled; $('pgDelRow').hidden = !p.custom;
+    }
+    renderKeys();
+    // running apps
+    const A = draft.apps;
+    $('aClock').checked = A.clock; $('aWeather').checked = A.weather;
+    for (const m of METERS) $('m_' + m).checked = A.stats && A.meters.includes(m);
+    $('pins').innerHTML = A.pins.length ? A.pins.map((k, i) => '<div><span>' + esc(appName(k)) + '</span><span class="btns">' + (i ? '<button class="btn" data-pinup="' + i + '" aria-label="Move up">↑</button>' : '') + '<button class="btn" data-unpin="' + i + '">Unpin</button></span></div>').join('')
+      : '<div class="muted">No pinned apps.</div>';
+    // media
+    $('mPlaying').checked = draft.media.playing; $('mVolume').checked = draft.media.volume; $('mOutput').checked = draft.media.output;
+    // clipboard
+    $('cKeep').value = draft.clipboard.keep; $('cShots').checked = draft.clipboard.screenshots; $('cSize').value = draft.clipboard.size;
+    for (const k of KINDS) $('c_' + k).checked = draft.clipboard.kinds.includes(k);
+    // phone
+    const p = draft.phone;
+    $('pIdle').value = p.idleReturnSec; $('pDim').value = p.idleDimMin; $('pNotes').checked = p.notifications; $('pVib').checked = p.vibrate;
+    $('wOn').checked = !!(draft.wireless && draft.wireless.on);
+    $('nOn').checked = p.night.enabled; $('nStart').value = p.night.start; $('nEnd').value = p.night.end; $('nB').value = Math.round(p.night.brightness * 100);
+  }
+  function appName(bundle) { const a = apps && apps.find((x) => x.bundle === bundle); return a ? a.name : bundle; }
+
+  function tileName(t) { return t.type === 'stat' ? STATS[t.stat] : t.type === 'note' ? (t.text || 'Note') : TILES[t.type][0]; }
+  const pic = (k, name, wd) => '<i class="pic' + (!wd && tint(k.color).ink !== '#ffffff' ? ' dk' : '') + '">' + icon(name) + '</i>';
+  let cell = [1, 1]; // one cell's size in the editor, for the resize corner
+  function renderKeys() {
+    if (sec !== 'grid') return;
+    const p = own(), ks = list(), g = $('kgrid'), cols = p ? p.columns : draft.shortcuts.columns, R = $('rowsRow');
+    $('gSub').textContent = p ? 'Add tiles, drag them to reorder, and pull the corner of the chosen one to resize it. On an upright phone the same tiles are laid out in fewer columns.'
+      : 'Tap a key to edit it, drag to reorder.' + (feats && !feats.has('chromeProfiles') ? '' : ' Keys for Chrome and VS Code also open a list when held on the phone.');
+    $('cols').value = cols; R.hidden = !p; if (p) $('rows').value = p.rows;
+    $('chips').hidden = !p;
+    for (const b of $('chips').children) b.disabled = ks.length >= 48;
+    g.classList.toggle('own', !!p);
+    g.style.gridTemplateColumns = 'repeat(' + cols + ', minmax(0, 1fr))';
+    g.style.gridTemplateRows = '';
+    if (p) {
+      const rows = Math.max(p.rows, pack(ks, cols)), w = (g.clientWidth - 24 - 6 * (cols - 1)) / cols, h = Math.max(34, Math.round((g.clientWidth - 24) * .45 / rows));
+      g.style.gridTemplateRows = 'repeat(' + rows + ', ' + h + 'px)'; cell = [w + 6, h + 6];
+    }
+    g.innerHTML = ks.map((k, i) => {
+      const wd = p && k.type !== 'key', src = wd ? '' : keyImg(k);
+      return '<div class="kk' + (k.id === sel ? ' sel' : '') + (wd ? k.type === 'space' ? ' sp' : ' wd' : '') + '" draggable="true" data-i="' + i + '" style="' + (wd && !k.color ? '' : '--k:' + esc(k.color) + ';--kl:' + tint(k.color).lit) +
+        (p ? ';grid-column:span ' + Math.min(cols, k.w) + ';grid-row:span ' + k.h : '') + '">' +
+        (src ? '<i class="pic im"><img class="ki" alt="" draggable="false" src="' + esc(src) + '"></i>' : pic(k, wd ? TILES[k.type][1] : k.icon, wd)) + '<span>' + esc(wd ? tileName(k) : k.label || ' ') + '</span>' + (p ? '<i class="rz"></i>' : '') + '</div>';
+    }).join('') + (!p && ks.length < 48 ? '<div class="kk add" data-add="1"><i class="pic">' + icon('plus') + '</i>' + '<span>Add key</span></div>' : '');
+    renderEdit();
+  }
+  // the rows these tiles need (the same first-fit as the phone's page)
+  function pack(tiles, cols) {
+    const used = []; let rows = 0;
+    for (const t of tiles) {
+      const w = Math.min(cols, t.w), h = t.h;
+      place: for (let y = 0; ; y++) for (let x = 0; x + w <= cols; x++) {
+        let ok = true;
+        for (let j = y; ok && j < y + h; j++) for (let i = x; i < x + w; i++) if (used[j * cols + i]) { ok = false; break; }
+        if (!ok) continue;
+        for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) used[j * cols + i] = 1;
+        rows = Math.max(rows, y + h);
+        break place;
+      }
+    }
+    return rows;
+  }
+  // the same picture the phone shows: the app's icon (drawn by the Mac), or the symbol
+  const KEY_APP = { chrome: 'com.google.Chrome', vscode: 'com.microsoft.VSCode' };
+  function keyImg(k) {
+    const a = k.action || {};
+    if (k.symbol) return '';
+    if (a.type === 'app') return a.bundle ? '/appicon?b=' + encodeURIComponent(a.bundle) : a.app ? '/appicon?a=' + encodeURIComponent(a.app) : '';
+    if (KEY_APP[a.type]) return '/appicon?b=' + KEY_APP[a.type];
+    if (a.type === 'open' && a.path) return '/appicon?p=' + encodeURIComponent(a.path);
+    return '';
+  }
+  const cur = () => list().find((k) => k.id === sel);
+  function renderEdit() {
+    const k = cur();
+    $('kedit').hidden = !k;
+    if (!k) return;
+    const p = own(), wd = p && k.type !== 'key', a = k.action || {}, t = wd ? '' : a.type, show = (id, on) => { $(id).hidden = !on; };
+    show('rSize', p); show('rStat', wd && k.type === 'stat'); show('rNote', wd && k.type === 'note'); show('rNoteZ', wd && k.type === 'note');
+    show('rLabel', !wd); show('rDoes', !wd); show('rColor', k.type !== 'space');
+    if (p) {
+      $('szW').textContent = Math.min(k.w, p.columns); $('szH').textContent = k.h;
+      for (const b of $('rSize').querySelectorAll('[data-st]')) { const [d, o] = b.dataset.st; b.disabled = o === '-' ? k[d] <= 1 : k[d] >= (d === 'w' ? p.columns : 6); }
+    }
+    if (k.type === 'stat') $('kStat').value = k.stat;
+    if (k.type === 'note') { if (document.activeElement !== $('kText')) $('kText').value = k.text || ''; $('kNoteZ').value = k.size || ''; }
+    if (!wd) { if (document.activeElement !== $('kLabel')) $('kLabel').value = k.label; $('kType').value = t; }
+    $('rApp').hidden = t !== 'app'; $('rPath').hidden = t !== 'open'; $('rCmd').hidden = t !== 'command'; $('rPage').hidden = t !== 'page'; $('rMedia').hidden = t !== 'media';
+    if (t === 'open' && document.activeElement !== $('kPath')) $('kPath').value = a.path || '';
+    if (t === 'command' && document.activeElement !== $('kCmd')) $('kCmd').value = a.command || '';
+    if (t === 'app') renderApps();
+    if (t === 'page') { $('kPage').innerHTML = draft.pages.filter((x) => x.id !== page).map((x) => '<option value="' + x.id + '">' + esc(x.title) + '</option>').join(''); $('kPage').value = a.page; }
+    if (t === 'media') $('kMedia').value = a.media;
+    const sym = t === 'command' || t === 'page' || t === 'media'; // no app to take a picture from
+    $('rPic').hidden = wd || sym;
+    $('kPic').value = k.symbol ? 'symbol' : 'app';
+    $('rSym').hidden = wd || (!sym && !k.symbol);
+    $('kColors').innerHTML = (wd ? '<button class="btn' + (k.color ? '' : ' on') + '" data-c="">Accent</button>' : '') + COLORS.map((c) => '<i data-c="' + c + '" style="background:' + c + '"' + (c === k.color ? ' class="on"' : '') + '></i>').join('') +
+      '<input type="color" id="kColor" value="' + esc(k.color || draft.look.accent) + '">';
+    if (!wd) renderIcons();
+  }
+  function renderIcons() {
+    const k = cur(); if (!k) return;
+    const q = $('kIconQ').value.trim().toLowerCase();
+    $('kIcons').innerHTML = Object.keys(ICONS).filter((n) => !q || n.includes(q)).map((n) =>
+      '<div title="' + n + '" data-icon="' + n + '"' + (n === k.icon ? ' class="on"' : '') + '>' + icon(n) + '</div>').join('');
+  }
+  async function renderApps() {
+    const k = cur(); if (!k) return;
+    if (!apps) { $('appList').innerHTML = '<div style="color:var(--mut)">Loading apps…</div>'; apps = JSON.parse(await call('listApps')); }
+    const q = $('kAppQ').value.trim().toLowerCase();
+    const list = apps.filter((a) => !q || a.name.toLowerCase().includes(q) || a.bundle.toLowerCase().includes(q)).slice(0, 200);
+    $('appList').innerHTML = list.map((a) => '<div data-bundle="' + esc(a.bundle) + '"' + (k.action.bundle === a.bundle ? ' class="on"' : '') + '>' +
+      '<img alt="" data-ic="' + esc(a.bundle) + '"' + (appIcons[a.bundle] ? ' src="' + appIcons[a.bundle] + '"' : '') + '><span>' + esc(a.name) + '</span></div>').join('');
+    // icons as they scroll into view
+    const io = new IntersectionObserver(async (es) => {
+      for (const e of es) if (e.isIntersecting) {
+        io.unobserve(e.target);
+        const b = e.target.dataset.ic;
+        if (!appIcons[b]) appIcons[b] = await call('appIcon', b);
+        if (appIcons[b]) e.target.src = appIcons[b];
+      }
+    }, { root: $('appList') });
+    for (const img of $('appList').querySelectorAll('img:not([src])')) io.observe(img);
+    const on = $('appList').querySelector('.on'); if (on && !q) on.scrollIntoView({ block: 'nearest' });
+  }
+
+  // ---------- events ----------
+  function setOn(p, on) {
+    p.enabled = on;
+    if (!draft.pages.some((x) => x.enabled)) p.enabled = true;
+    if (!pg(draft.homePage) || !pg(draft.homePage).enabled) draft.homePage = draft.pages.find((x) => x.enabled).id;
+  }
+  $('pagesList').addEventListener('change', (e) => {
+    const t = e.target;
+    if (t.dataset.page) setOn(pg(t.dataset.page), t.checked);
+    else if (t.name === 'home') draft.homePage = t.value;
+    render(); changed();
+  });
+  $('pagesList').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.edit) { open(null, b.dataset.edit); return; }
+    const up = b.dataset.up !== undefined, i = +(up ? b.dataset.up : b.dataset.down), j = up ? i - 1 : i + 1, P = draft.pages;
+    [P[i], P[j]] = [P[j], P[i]];
+    render(); changed();
+    const n = $('pagesList').querySelector('[data-' + (up ? 'up' : 'down') + '="' + j + '"]'); if (n && !n.disabled) n.focus();
+  });
+  const tile = (type, more) => { const T = TILES[type], o = { id: newId('t'), type, w: T[2], h: T[3] }; if (type === 'key') o.color = draft.look.accent;
+    if (type === 'key') Object.assign(o, { label: 'New key', icon: 'star', action: { type: 'app' } });
+    if (type === 'stat') o.stat = 'cpu';
+    if (type === 'note') o.text = 'Your text';
+    return Object.assign(o, more); };
+  const can = (type) => !TILES[type][4] || !feats || feats.has(TILES[type][4]);
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-new]'); if (!b || !draft) return;
+    const glance = b.dataset.new === 'glance', base = glance ? 'At a glance' : 'My page';
+    let title = base; for (let n = 2; draft.pages.some((p) => p.title === title); n++) title = base + ' ' + n;
+    const p = { id: newId('p'), title, enabled: true, custom: true, columns: 4, rows: 3, tiles: !glance ? [] : [
+      tile('clock'), tile('weather'), tile('stat'), tile('stat', { stat: 'mem' }), tile('clipboard'), tile('media')].filter((t) => can(t.type)) };
+    draft.pages.push(p);
+    changed(); open(null, p.id); $('pgName').focus(); $('pgName').select();
+  });
+  $('pgName').addEventListener('input', () => { pg().title = $('pgName').value; $('pgTitle').textContent = pg().title || 'My page'; nav(); tabs(); changed(); });
+  $('pgOn').addEventListener('change', () => { const p = pg(); setOn(p, $('pgOn').checked); render(); changed(); if (p.enabled) showPage(p.id); });
+  let delT = 0;
+  const delCalm = () => { clearTimeout(delT); $('pgDel').dataset.sure = ''; $('pgDel').textContent = 'Delete page'; };
+  $('pgDel').addEventListener('click', () => {
+    if ($('pgDel').dataset.sure !== '1') { $('pgDel').dataset.sure = '1'; $('pgDel').textContent = 'Delete — sure?'; delT = setTimeout(delCalm, 4000); return; }
+    delCalm();
+    const i = draft.pages.findIndex((p) => p.id === page), p = draft.pages[i];
+    setOn(p, false); draft.pages.splice(i, 1);
+    if (!draft.pages.some((x) => x.enabled)) draft.pages[0].enabled = true;
+    if (!pg(draft.homePage)) draft.homePage = draft.pages.find((x) => x.enabled).id;
+    open('pages'); changed(); showPage(draft.homePage);
+    $('msg').textContent = '“' + p.title + '” deleted. Revert brings it back until you save';
+  });
+  $('cols').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => '<option>' + n + '</option>').join('');
+  $('cols').addEventListener('change', () => { const p = own(), n = +$('cols').value; if (p) { p.columns = n; for (const t of p.tiles) t.w = Math.min(t.w, n); } else draft.shortcuts.columns = n; renderKeys(); changed(); });
+  $('rows').innerHTML = [1, 2, 3, 4, 5, 6].map((n) => '<option>' + n + '</option>').join('');
+  $('rows').addEventListener('change', () => { own().rows = +$('rows').value; renderKeys(); changed(); });
+  $('chips').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-tile]'); if (!b) return;
+    const t = tile(b.dataset.tile), p = own();
+    t.w = Math.min(t.w, p.columns);
+    p.tiles.push(t); sel = t.id; renderKeys(); changed();
+    const f = t.type === 'key' ? $('kLabel') : t.type === 'note' ? $('kText') : null; if (f) { f.focus(); f.select(); }
+  });
+  $('rSize').addEventListener('click', (e) => { const b = e.target.closest('[data-st]'); if (b) size(cur(), b.dataset.st[0], cur()[b.dataset.st[0]] + (b.dataset.st[1] === '+' ? 1 : -1)); });
+  function size(t, d, n) {
+    n = Math.max(1, Math.min(d === 'w' ? own().columns : 6, n));
+    if (t[d] === n) return;
+    t[d] = n; renderKeys(); changed();
+  }
+  // pull the chosen tile's corner
+  let rz = null;
+  $('kgrid').addEventListener('pointerdown', (e) => { if (!e.target.classList.contains('rz')) return; e.preventDefault(); const t = cur(); rz = { x: e.clientX, y: e.clientY, w: t.w, h: t.h, c: cell.slice() }; });
+  window.addEventListener('pointermove', (e) => { if (!rz || !cur()) return; size(cur(), 'w', rz.w + Math.round((e.clientX - rz.x) / rz.c[0])); size(cur(), 'h', rz.h + Math.round((e.clientY - rz.y) / rz.c[1])); });
+  window.addEventListener('pointerup', () => { rz = null; });
+  window.addEventListener('resize', () => { if (draft) renderKeys(); });
+  $('kStat').addEventListener('change', () => { cur().stat = $('kStat').value; renderKeys(); changed(); });
+  $('kText').addEventListener('input', () => { cur().text = $('kText').value; renderKeys(); changed(); });
+  $('kNoteZ').addEventListener('change', () => { const t = cur(); if ($('kNoteZ').value) t.size = $('kNoteZ').value; else delete t.size; changed(); });
+  $('kPage').addEventListener('change', () => { const k = cur(), old = pg(k.action.page), p = pg($('kPage').value); if (!k.label || (old && k.label === old.title)) k.label = p.title; k.action.page = p.id; renderKeys(); changed(); });
+  $('kMedia').addEventListener('change', () => { media(cur(), $('kMedia').value); renderKeys(); changed(); });
+  const MEDIA = { play: ['Play', 'play'], next: ['Next', 'skip-forward'], prev: ['Previous', 'skip-back'], up: ['Louder', 'volume-2'], down: ['Quieter', 'volume-1'], mute: ['Mute', 'volume-x'] };
+  // the label and symbol follow the choice until the person sets their own
+  function media(k, v) {
+    const was = MEDIA[k.action.media];
+    if (!k.label || k.label === 'New key' || (was && k.label === was[0])) k.label = MEDIA[v][0];
+    if (k.icon === 'star' || (was && k.icon === was[1])) k.icon = MEDIA[v][1];
+    k.action.media = v;
+  }
+
+  let dragI = -1;
+  $('kgrid').addEventListener('click', (e) => {
+    const k = e.target.closest('.kk'); if (!k) return;
+    if (e.target.classList.contains('rz')) return;
+    if (k.dataset.add) {
+      const id = newId('k');
+      draft.shortcuts.keys.push({ id, label: 'New key', icon: 'star', color: draft.look.accent, action: { type: 'app' } });
+      sel = id; renderKeys(); changed(); $('kLabel').focus(); $('kLabel').select(); return;
+    }
+    sel = list()[+k.dataset.i].id; $('kAppQ').value = ''; $('kIconQ').value = ''; renderKeys();
+  });
+  $('kgrid').addEventListener('dragstart', (e) => { const k = e.target.closest('.kk[data-i]'); if (rz) { e.preventDefault(); return; } if (!k) return; dragI = +k.dataset.i; k.classList.add('drag'); e.dataTransfer.effectAllowed = 'move'; });
+  $('kgrid').addEventListener('dragover', (e) => {
+    const k = e.target.closest('.kk[data-i]'); if (!k || dragI < 0) return;
+    e.preventDefault();
+    for (const x of $('kgrid').querySelectorAll('.over')) x.classList.remove('over');
+    k.classList.add('over');
+  });
+  $('kgrid').addEventListener('drop', (e) => {
+    const k = e.target.closest('.kk[data-i]'); if (!k || dragI < 0) return;
+    e.preventDefault();
+    const ks = list(), [m] = ks.splice(dragI, 1);
+    ks.splice(+k.dataset.i, 0, m);
+    dragI = -1; renderKeys(); changed();
+  });
+  $('kgrid').addEventListener('dragend', () => { dragI = -1; renderKeys(); });
+
+  $('kLabel').addEventListener('input', () => { cur().label = $('kLabel').value; renderKeys(); changed(); });
+  $('kType').addEventListener('change', () => {
+    const k = cur(), t = $('kType').value;
+    k.action = { type: t };
+    if (t === 'open') k.action.path = '~';
+    if (t === 'media') media(k, 'play');
+    if (t === 'page') { const p = draft.pages.find((x) => x.id !== page && x.enabled) || draft.pages.find((x) => x.id !== page); k.action.page = p.id; if (!k.label || k.label === 'New key') k.label = p.title; if (k.icon === 'star') k.icon = 'layout' in ICONS ? 'layout' : 'external-link'; }
+    if (t === 'chrome' && (!k.label || k.label === 'New key')) k.label = 'Browser';
+    if (t === 'vscode' && (!k.label || k.label === 'New key')) k.label = 'VS Code';
+    renderKeys(); changed();
+  });
+  $('kAppQ').addEventListener('input', renderApps);
+  $('appList').addEventListener('click', (e) => {
+    const d = e.target.closest('[data-bundle]'); if (!d) return;
+    const k = cur(), a = apps.find((x) => x.bundle === d.dataset.bundle);
+    k.action = { type: 'app', app: a.file, bundle: a.bundle };
+    if (!k.label || k.label === 'New key') k.label = a.name;
+    renderKeys(); changed();
+  });
+  $('kPath').addEventListener('input', () => { cur().action.path = $('kPath').value; changed(); });
+  $('kPick').addEventListener('click', async () => { const p = await call('chooseFile'); if (p) { cur().action.path = p; $('kPath').value = p; changed(); } });
+  $('kCmd').addEventListener('input', () => { cur().action.command = $('kCmd').value; changed(); });
+  $('kColors').addEventListener('click', (e) => { const i = e.target.closest('[data-c]'); if (!i) return; if (i.dataset.c) cur().color = i.dataset.c; else delete cur().color; renderKeys(); changed(); });
+  $('kColors').addEventListener('input', (e) => { if (e.target.id === 'kColor') { cur().color = e.target.value; const g = $('kgrid').querySelector('.sel'); if (g) { g.style.setProperty('--k', e.target.value); g.style.setProperty('--kl', tint(e.target.value).lit); } changed(); } });
+  $('kColors').addEventListener('change', (e) => { if (e.target.id === 'kColor') renderKeys(); });
+  $('kIconQ').addEventListener('input', renderIcons);
+  $('kPic').addEventListener('change', () => { const k = cur(); if ($('kPic').value === 'symbol') k.symbol = true; else delete k.symbol; renderKeys(); changed(); });
+  $('kPath').addEventListener('change', renderKeys);
+  $('kgrid').addEventListener('error', (e) => { // no icon for this one: its symbol
+    if (e.target.tagName !== 'IMG') return;
+    const k = list()[+e.target.closest('.kk').dataset.i];
+    if (k) e.target.parentElement.outerHTML = pic(k, k.icon);
+  }, true);
+  $('kIcons').addEventListener('click', (e) => { const d = e.target.closest('[data-icon]'); if (!d) return; cur().icon = d.dataset.icon; renderKeys(); changed(); });
+  $('kDel').addEventListener('click', () => {
+    const ks = list(), i = ks.findIndex((k) => k.id === sel);
+    ks.splice(i, 1); sel = (ks[i] || ks[i - 1] || {}).id || null; renderKeys(); changed();
+  });
+  $('kDup').addEventListener('click', () => {
+    const ks = list(), i = ks.findIndex((k) => k.id === sel); if (ks.length >= 48) return;
+    const c = clone(ks[i]); c.id = newId('k'); ks.splice(i + 1, 0, c); sel = c.id; renderKeys(); changed();
+  });
+
+  const bind = (id, f) => $(id).addEventListener($(id).type === 'checkbox' ? 'change' : 'input', () => { f($(id)); changed(); });
+  bind('aClock', (x) => draft.apps.clock = x.checked);
+  for (const m of METERS) bind('m_' + m, () => { const A = draft.apps; A.meters = METERS.filter((k) => $('m_' + k).checked); A.stats = A.meters.length > 0; });
+  for (const k of KINDS) bind('c_' + k, (x) => { const l = KINDS.filter((y) => $('c_' + y).checked); if (l.length) draft.clipboard.kinds = l; else x.checked = true; }); // one kind at least
+  bind('cSize', (x) => draft.clipboard.size = x.value);
+  bind('mPlaying', (x) => draft.media.playing = x.checked);
+  bind('mVolume', (x) => draft.media.volume = x.checked);
+  bind('mOutput', (x) => draft.media.output = x.checked);
+  bind('aWeather', (x) => draft.apps.weather = x.checked);
+  $('pins').addEventListener('click', (e) => { const u = e.target.closest('[data-pinup]'); if (u) { const i = +u.dataset.pinup, P = draft.apps.pins; [P[i - 1], P[i]] = [P[i], P[i - 1]]; render(); changed(); return; } const b = e.target.closest('[data-unpin]'); if (!b) return; draft.apps.pins.splice(+b.dataset.unpin, 1); render(); changed(); });
+  bind('cKeep', (x) => draft.clipboard.keep = Math.max(5, Math.min(100, +x.value || 20)));
+  bind('cShots', (x) => draft.clipboard.screenshots = x.checked);
+  bind('pIdle', (x) => draft.phone.idleReturnSec = Math.max(0, Math.min(3600, +x.value || 0)));
+  bind('pDim', (x) => draft.phone.idleDimMin = Math.max(0, Math.min(240, +x.value || 0)));
+  bind('pNotes', (x) => draft.phone.notifications = x.checked);
+  bind('pVib', (x) => draft.phone.vibrate = x.checked);
+  bind('nOn', (x) => draft.phone.night.enabled = x.checked);
+  bind('nStart', (x) => { if (x.value) draft.phone.night.start = x.value; });
+  bind('nEnd', (x) => { if (x.value) draft.phone.night.end = x.value; });
+  bind('nB', (x) => draft.phone.night.brightness = Math.max(0.01, Math.min(1, (+x.value || 2) / 100)));
+
+  async function save() {
+    if (!dirty()) return;
+    // a key whose app was never chosen cannot be kept: say so instead of losing it quietly
+    const wrong = (k) => { const a = k.action; return !!a && ((a.type === 'app' && !a.bundle && !a.app) || (a.type === 'open' && !a.path) || (a.type === 'command' && !a.command) || (a.type === 'page' && !pg(a.page))); };
+    for (const [id, ks] of [['shortcuts', draft.shortcuts.keys], ...draft.pages.filter((p) => p.custom).map((p) => [p.id, p.tiles])]) {
+      const bad = ks.find(wrong); if (!bad) continue;
+      open(null, id); sel = bad.id; renderKeys(); $('kedit').scrollIntoView({ block: 'nearest' });
+      $('msg').textContent = '“' + (bad.label || 'A key') + '” needs ' + (bad.action.type === 'page' ? 'a page to go to' : 'an app, a path or a command'); return;
+    }
+    try {
+      saved = JSON.parse(await call('saveConfig', JSON.stringify(draft)));
+      draft = clone(saved);
+      render(); if (sel && !cur()) { sel = null; renderKeys(); } changed();
+      $('msg').textContent = 'Saved — the phone has it';
+    } catch (e) { $('msg').textContent = 'Could not save: ' + e.message; }
+  }
+  $('bSave').addEventListener('click', save);
+  document.addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key === 's') { e.preventDefault(); save(); } });
+  $('bRevert').addEventListener('click', () => { draft = clone(saved); render(); changed(); showPage(pg(pvOn) && pg(pvOn).enabled ? pvOn : draft.homePage); });
+  $('bDefaults').addEventListener('click', async () => { draft = JSON.parse(await call('defaults')); sel = null; render(); changed(); $('msg').textContent = 'Installer settings loaded — Save to use them'; });
+
+
+  // ---------- Wi-Fi ----------
+  bind('wOn', (x) => { draft.wireless = { on: x.checked }; });
+  let wifi = null;
+  const ago = (ms) => { const m = Math.round((Date.now() - ms) / 60000); return m < 2 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' days ago'; };
+  async function renderWifi() {
+    try { wifi = JSON.parse(await call('wireless')); } catch (e) { return; }
+    const w = wifi, on = !!(saved && saved.wireless && saved.wireless.on);
+    $('wOnT').textContent = w.hasPassword ? 'Save to apply' : 'Set a password first';
+    if (on === !!(draft.wireless && draft.wireless.on)) $('wOnT').textContent = w.hasPassword ? 'Phones find this ' + KIND + ' as “' + w.name + '”' : 'Set a password first: it stays off until then';
+    let st;
+    if (w.lockedUntil > Date.now()) st = 'Pairing locked after 3 wrong passwords, until ' + new Date(w.lockedUntil).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '. Paired phones still connect.';
+    else if (w.problem) st = w.problem;
+    else if (w.listening) st = 'On — ' + (w.addresses.length ? w.addresses.join(', ') : 'no Wi‑Fi address') + ', port ' + w.port;
+    else st = on && !w.hasPassword ? 'Off until a password is set' : 'Off';
+    $('wSt').textContent = st;
+    $('wCode').textContent = w.code || '';
+    if (qrUntil && !w.qr) { qrHide(false); $('qrT').textContent = 'Paired. Show a new code for another phone'; }
+    $('wSet').textContent = w.hasPassword ? 'Change password' : 'Set password';
+    if (!$('wDev').querySelector('[data-sure="1"]')) $('wDev').innerHTML = w.devices.length ? w.devices.map((d) => '<div class="row"><span class="lb">' + esc(d.name || 'Phone') +
+      '<small>' + (d.online ? 'Connected now' : 'Last seen ' + ago(d.seen)) + ' · paired ' + new Date(d.added).toLocaleDateString() + '</small></span>' +
+      '<button class="btn dng" data-unpair="' + esc(d.id) + '">Remove</button></div>').join('')
+      : '<div class="row"><small>No phones yet. On the phone, open MyDock and tap “Connect over Wi‑Fi”.</small></div>';
+  }
+  window.wirelessChanged = renderWifi;
+  // the QR code: made on the Mac, shown only here, gone after one scan or 2 minutes
+  let qrT = 0, qrUntil = 0;
+  function qrHide(tell) {
+    clearInterval(qrT); qrT = 0; qrUntil = 0;
+    $('qrRow').hidden = true; $('qrImg').removeAttribute('src'); $('qrShow').hidden = false;
+    if (tell) call('qrDone');
+  }
+  function qrTick() {
+    const s = Math.max(0, Math.round((qrUntil - Date.now()) / 1000));
+    if (!s) { qrHide(false); $('qrT').textContent = 'The code ran out. Show a new one to try again'; return; }
+    $('qrLeft').textContent = 'Works once · ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + ' left';
+  }
+  $('qrShow').addEventListener('click', async () => {
+    if (wifi && !wifi.hasPassword) { $('qrT').textContent = 'Set a password below first'; $('qrT').style.color = 'var(--red)'; $('wPw').focus(); return; }
+    if (wifi && !wifi.listening) { $('qrT').textContent = wifi.problem || 'Turn on “Allow phones over Wi‑Fi” above and Save first'; $('qrT').style.color = 'var(--red)'; return; }
+    $('qrT').style.color = '';
+    let q; try { q = JSON.parse(await call('qr')); } catch (e) { return; }
+    if (q.error) { $('qrT').textContent = q.error; return; }
+    $('qrImg').src = q.img; qrUntil = q.until;
+    $('qrRow').hidden = false; $('qrShow').hidden = true;
+    $('qrT').textContent = 'On the phone: MyDock → Scan QR code';
+    qrTick(); clearInterval(qrT); qrT = setInterval(qrTick, 1000);
+  });
+  $('qrHide').addEventListener('click', () => qrHide(true));
+  function pwMsg(t, bad) { $('wPwMsgRow').hidden = false; $('wPwMsg').textContent = t; $('wPwMsg').style.color = bad ? 'var(--red)' : 'var(--lit)'; }
+  async function setPw() {
+    if ($('wPw').value.length < 6) { pwMsg('Type at least 6 characters', true); $('wPw').focus(); return; }
+    const err = await call('setPassword', $('wPw').value);
+    $('wPw').value = '';
+    pwMsg(err || 'Password set. Phones already paired stay paired.', !!err);
+    renderWifi();
+  }
+  $('wSet').addEventListener('click', setPw);
+  $('wPw').addEventListener('keydown', (e) => { if (e.key === 'Enter') setPw(); });
+  $('wDev').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-unpair]'); if (!b) return;
+    // a second click confirms: the phone then needs the password again
+    if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Remove — sure?'; setTimeout(() => { b.dataset.sure = ''; b.textContent = 'Remove'; }, 4000); return; }
+    b.closest('.row').remove();
+    await call('removeDevice', b.dataset.unpair); renderWifi();
+  });
+
+  async function status() {
+    try {
+      const s = JSON.parse(await call('status'));
+      $('stPhone').className = s.connected ? 'ok' : 'bad'; $('stPhoneT').textContent = s.phone;
+      if ($('stAx')) $('stAx').className = s.ax ? 'ok' : 'bad';
+      if ($('stAxT')) $('stAxT').innerHTML = s.ax ? 'Accessibility allowed' : 'Accessibility needed — <a id="axGo">open settings</a>';
+      $('stVer').textContent = 'Version ' + s.version;
+      if (!$('wDev').closest('section').hidden) renderWifi();
+    } catch (e) {}
+  }
+  document.addEventListener('click', (e) => { if (e.target.id === 'axGo') call('openAX'); });
+
+  (async () => {
+    try {
+      // what this computer is and offers (Mac or Windows): name it, and hide what it can't do
+      try {
+        const h = JSON.parse(await call('host')), f = feats = new Set(h.features || []);
+        KIND = h.os === 'windows' ? 'PC' : 'Mac';
+        document.querySelectorAll('.hk').forEach((e) => { e.textContent = KIND; });
+        document.querySelectorAll('[data-feat]').forEach((e) => { if (f.has(e.dataset.feat)) return; if (e.tagName === 'OPTION') e.remove(); else e.style.display = 'none'; }); // rows stay in the page: the code still sets them
+        if (KIND === 'PC') { $('kCmd').placeholder = 'start msedge'; $('kCmdNote').textContent = 'Runs with cmd.exe in your home folder.'; }
+      } catch (e) {} // an older host without "host": it is a Mac with everything
+      ICONS = JSON.parse(await call('icons'));
+      saved = JSON.parse(await call('getConfig'));
+      draft = clone(saved);
+      $('chips').innerHTML = Object.keys(TILES).filter(can).map((t) => '<button class="btn" data-tile="' + t + '">' + icon(TILES[t][1]) + TILES[t][0] + '</button>').join('');
+      pvOn = draft.homePage;
+      render(); changed();
+      status(); setInterval(status, 4000); renderWifi();
+      call('listApps').then((l) => { apps = JSON.parse(l); render(); });
+    } catch (e) { document.body.innerHTML = '<p style="padding:30px">Open this from MyDock on your computer.</p>'; }
+  })();
+})();
+</script>
+</body>
+</html>
