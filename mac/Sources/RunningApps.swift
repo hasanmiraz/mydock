@@ -215,12 +215,10 @@ final class RunningApps {
             if count[n]! > 1 { nth[n, default: 0] += 1; list[i]["instance"] = nth[n]! }
             list[i]["icon"] = iconURL(list[i]["key"] as! String, apps[i])
         }
-        // pinned first (in pin order), then the app in front, then by name
+        // pinned first (in pin order), then by name: a tile stays where it is when its app comes forward
         list.sort { x, y in
             let px = (x["pinned"] as! Int) == 0 ? Int.max : x["pinned"] as! Int, py = (y["pinned"] as! Int) == 0 ? Int.max : y["pinned"] as! Int
             if px != py { return px < py }
-            let ax = x["active"] as! Bool, ay = y["active"] as! Bool
-            if ax != ay { return ax }
             let c = (x["name"] as! String).localizedCompare(y["name"] as! String)
             if c != .orderedSame { return c == .orderedAscending }
             return (x["pid"] as! Int) < (y["pid"] as! Int)

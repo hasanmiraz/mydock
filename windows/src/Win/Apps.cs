@@ -437,13 +437,11 @@ public sealed class RunningApps
             var n = J.S(a["name"]) ?? "";
             if (count[n] > 1) { nth[n] = nth.GetValueOrDefault(n) + 1; a["instance"] = nth[n]; }
         }
-        // pinned first (in pin order), then the app in front, then by name
+        // pinned first (in pin order), then by name: a tile stays where it is when its app comes forward
         list.Sort((x, y) =>
         {
             int px = J.I(x["pinned"]) is int a && a > 0 ? a : int.MaxValue, py = J.I(y["pinned"]) is int b && b > 0 ? b : int.MaxValue;
             if (px != py) return px.CompareTo(py);
-            bool ax = J.B(x["active"]) == true, ay = J.B(y["active"]) == true;
-            if (ax != ay) return ax ? -1 : 1;
             int c = string.Compare(J.S(x["name"]), J.S(y["name"]), StringComparison.CurrentCultureIgnoreCase);
             return c != 0 ? c : (J.I(x["pid"]) ?? 0).CompareTo(J.I(y["pid"]) ?? 0);
         });
