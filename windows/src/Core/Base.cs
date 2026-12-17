@@ -15,8 +15,10 @@ public static class K
 {
     public static int Port = 8790;
     public static int LanPort = 8791;
+    public static int CablePort = 8792;
     public const string PhonePackage = "com.mydock.panel";
     public const string PhoneActivity = "com.mydock.panel/.MainActivity";
+    public const string PhoneKeyReceiver = "com.mydock.panel/.CableKey";
     public static readonly string Version =
         Assembly.GetEntryAssembly()?.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion?.Split('+')[0] ?? "dev";
 
@@ -77,15 +79,17 @@ public static class Util
         p == "~" ? K.Home : p.StartsWith("~/") || p.StartsWith("~\\") ? Path.Combine(K.Home, p[2..]) : Environment.ExpandEnvironmentVariables(p);
 
     /// Runs a program and returns its exit code and output (null if it could not start or ran past the timeout).
-    public static (int code, string output)? Run(string exe, IEnumerable<string> args, double timeoutSec = 15)
+    /// input: what the program reads, for what must not show in the list of running programs
+    public static (int code, string output)? Run(string exe, IEnumerable<string> args, double timeoutSec = 15, string? input = null)
     {
         try
         {
             var psi = new ProcessStartInfo(exe) { RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true,
-                UseShellExecute = false, CreateNoWindow = true };
+                UseShellExecute = false, CreateNoWindow = true, StandardInputEncoding = new UTF8Encoding(false) };
             foreach (var a in args) psi.ArgumentList.Add(a);
             using var p = Process.Start(psi);
             if (p == null) return null;
+            if (input != null) p.StandardInput.Write(input);
             p.StandardInput.Close();
             var o = p.StandardOutput.ReadToEndAsync();
             var e = p.StandardError.ReadToEndAsync();

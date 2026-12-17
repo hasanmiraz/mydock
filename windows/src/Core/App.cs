@@ -101,6 +101,8 @@ public sealed class App
         if (Util.ReadBytes(K.P("THIRD-PARTY.txt")) is not byte[] had || !had.AsSpan().SequenceEqual(notes)) Util.WriteAtomic(K.P("THIRD-PARTY.txt"), notes);
         Server.Handler = Route;
         Server.Wireless = Wireless;
+        var cable = Server.Cable = new Cable(Server, Wireless);
+        Adb.Handover = cable.Handover;
         Wireless.Server = Server;
         Wireless.OnChange = () => OnWirelessChanged?.Invoke();
         Server.OnStreams = n =>
@@ -122,6 +124,7 @@ public sealed class App
             Pf.PhonesChanged();
         };
         Server.Start();
+        cable.Start();
         Wireless.Set(Config.WirelessOn);
         Pf.Start(this);
         Adb.Start();
@@ -139,17 +142,13 @@ public sealed class App
         switch (p)
         {
             case "/": case "/index.html":
-                if (c.Lan)
-                {
-                    if (!Server.Authorized(r, c) || Server.LanCookie(r) is not string ck) { c.Fail(401, "pair this phone with MyDock first"); return; }
-                    c.Send(200, "text/html; charset=utf-8", Page.Get(), new Dictionary<string, string> { ["Set-Cookie"] = ck });
-                    return;
-                }
-                c.Send(200, "text/html; charset=utf-8", Page.Get(), new Dictionary<string, string> { ["Set-Cookie"] = Server.CookieHeader });
+                if (!Server.Authorized(r, c)) { c.Fail(401, c.Lan ? "pair this phone with MyDock first" : "not allowed"); return; }
+                c.Send(200, "text/html; charset=utf-8", Page.Get(), new Dictionary<string, string> { ["Set-Cookie"] = Server.KeyCookie(r, c) });
                 return;
             case "/customise":
-                if (c.Lan) { c.Fail(404, "not here"); return; } // Customise is for this computer only
-                c.Send(200, "text/html; charset=utf-8", Res.Bytes("web/customise/customise.html") ?? [], new Dictionary<string, string> { ["Set-Cookie"] = Server.CookieHeader });
+                if (c.Way != Way.Window) { c.Fail(404, "not here"); return; } // Customise is for this computer only
+                if (!Server.Authorized(r, c)) { c.Fail(401, "Customise opens from MyDock's menu"); return; }
+                c.Send(200, "text/html; charset=utf-8", Res.Bytes("web/customise/customise.html") ?? [], new Dictionary<string, string> { ["Set-Cookie"] = Server.KeyCookie(r, c) });
                 return;
             case "/favicon.ico":
                 c.Send(204, "text/plain", []);
@@ -160,6 +159,7 @@ public sealed class App
                     ["fp"] = Wireless.Fingerprint, ["port"] = K.LanPort, ["wireless"] = Wireless.Listening });
                 return;
             case "/api/join":
+                if (!c.Lan) { c.Fail(404, "not here"); return; }
                 Pair(r, c);
                 return;
         }
@@ -216,8 +216,8 @@ public sealed class App
 
     static readonly Regex deviceId = new("^[A-Za-z0-9-]{8,64}$");
 
-    /// A phone pairs with the password (over Wi‑Fi, or through the cable). Only JSON is accepted, which a web page on this
-    /// computer cannot send to it without asking first (and nothing here answers that ask).
+    /// A phone pairs over Wi‑Fi, with the password or a QR code. Only JSON is accepted, which a web page cannot send here
+    /// without asking first (and nothing here answers that ask).
     void Pair(Request r, Conn c)
     {
         if (r.Method != "POST") { c.Fail(405, "POST only"); return; }

@@ -1,6 +1,6 @@
-// MyDock: the phone's only link to the computer. A small HTTP/1.1 server on 127.0.0.1:8790 (the phone reaches it through
-// `adb reverse`) plus, for Wi‑Fi, the same server inside TLS on 8791; one Server-Sent Events stream per phone instead of
-// polling. Mirrors mac/Sources/Server.swift: the same parsing limits, cookies, host check and answers.
+// MyDock: the phone's only link to the computer. A small HTTP/1.1 server with one Server-Sent Events stream per phone
+// instead of polling. Three ways in, each with its own key: the cable (Cable.cs, TLS), Wi‑Fi (Wireless.cs, TLS), and
+// 127.0.0.1:8790 for the Customise window. Mirrors mac/Sources/Server.swift: the same parsing limits, cookies, host check and answers.
 //
 // Threads: sockets are read and written off the main loop; each parsed request is handled on the main loop, in order.
 
@@ -22,11 +22,14 @@ public sealed class Request
     public string? H(string k) => Headers.TryGetValue(k, out var v) ? v : null;
 }
 
+public enum Way { Window, Cable, Wifi }
+
 public sealed class Conn
 {
     readonly Stream s;
     readonly HttpServer server;
-    public readonly bool Lan;          // came over Wi‑Fi (TLS), not through the cable
+    public readonly Way Way;
+    public bool Lan => Way == Way.Wifi;
     public string? Device;             // the paired phone it proved to be (Wi‑Fi only)
     public bool Streaming;
     public bool Closed;
@@ -35,9 +38,9 @@ public sealed class Conn
     readonly Timer idle;
     readonly IDisposable? sock;
 
-    internal Conn(Stream s, IDisposable? sock, HttpServer server, bool lan)
+    internal Conn(Stream s, IDisposable? sock, HttpServer server, Way way)
     {
-        this.s = s; this.sock = sock; this.server = server; Lan = lan;
+        this.s = s; this.sock = sock; this.server = server; Way = way;
         idle = new Timer(_ => Main.Post(() => { if (!Streaming) Close(); }));
     }
 
@@ -216,19 +219,17 @@ public sealed class HttpServer
     public Action<Request, Conn>? Handler;
     public Action<int>? OnStreams;
     public Wireless? Wireless;
+    public Cable? Cable;
     readonly HashSet<Conn> conns = [];
     readonly HashSet<Conn> streams = [];
     public const string CookieName = "mydock";
-    public readonly string Token;
+    public readonly string WindowKey = Util.RandomToken(32); // the Customise window's: new each time MyDock starts, never written down
     TcpListener? listener;
     Tick? pinger;
 
     public HttpServer()
     {
-        var f = K.P("token");
-        var t = Util.ReadText(f)?.Trim();
-        if (t != null && t.Length >= 32) Token = t;
-        else { Token = Util.RandomToken(24); Util.WriteAtomic(f, Token); }
+        try { File.Delete(K.P("token")); } catch { } // 1.0.0 kept one key for the cable and the window here
     }
 
     public void Start()
@@ -257,15 +258,17 @@ public sealed class HttpServer
             try { so = await l.AcceptSocketAsync(); }
             catch (Exception e) { Log.W("server: " + e.Message + "; trying again in 3 s"); Main.Post(() => { listener = null; Main.After(3, Start); }); return; }
             so.NoDelay = true;
-            Main.Post(() => Accept(new NetworkStream(so, true), so, lan: false));
+            Main.Post(() => Accept(new NetworkStream(so, true), so, Way.Window));
         }
     }
 
     /// main loop
-    public void Accept(Stream s, IDisposable? sock, bool lan)
+    public void Accept(Stream s, IDisposable? sock, Way way)
     {
-        if (conns.Count >= 64) { s.Dispose(); sock?.Dispose(); return; }
-        var c = new Conn(s, sock, this, lan);
+        bool lan = way == Way.Wifi;
+        // Wi‑Fi gets at most 48 of the 64 places, so nobody on the network can keep the cable out
+        if (conns.Count >= 64 || (lan && conns.Count(x => x.Lan) >= 48)) { s.Dispose(); sock?.Dispose(); return; }
+        var c = new Conn(s, sock, this, way);
         conns.Add(c); // kept here until it closes
         c.Start();
     }
@@ -279,26 +282,27 @@ public sealed class HttpServer
         }
         return null;
     }
-    /// Cable: the cookie the page set. Wi‑Fi: a paired phone's own key, as a header (first load) or the cookie.
+    /// The key a request carries: a header (the first load, from the phone app or the window) or the cookie after that.
+    static string? KeyOf(Request r) => r.H("x-mydock-device") ?? CookieOf(r);
+    static bool Same(string a, string b) => System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(a), Encoding.UTF8.GetBytes(b));
+
+    /// Wi‑Fi: a paired phone's own key. Cable: the key handed over through adb. Window: the one made for it.
     public bool Authorized(Request r, Conn c)
     {
-        if (c.Lan)
+        if (KeyOf(r) is not string t) return false;
+        switch (c.Way)
         {
-            var t = r.H("x-mydock-device") ?? CookieOf(r);
-            if (t == null || Wireless?.DeviceFor(t) is not string id) return false;
-            c.Device = id;
-            return true;
+            case Way.Wifi:
+                if (Wireless?.DeviceFor(t) is not string id) return false;
+                c.Device = id;
+                return true;
+            case Way.Cable: return Cable != null && Same(t, Cable.Key);
+            default: return Same(t, WindowKey);
         }
-        var ck = CookieOf(r);
-        return ck != null && System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(ck), Encoding.UTF8.GetBytes(Token));
     }
-    public string CookieHeader => $"{CookieName}={Token}; Path=/; SameSite=Strict; HttpOnly; Max-Age=315360000";
-    /// Wi‑Fi: the phone's key becomes the cookie, so the page's own requests carry it
-    public string? LanCookie(Request r)
-    {
-        var t = r.H("x-mydock-device") ?? CookieOf(r);
-        return t == null ? null : $"{CookieName}={t}; Path=/; Secure; SameSite=Strict; HttpOnly; Max-Age=315360000";
-    }
+    /// A request that proved itself with its key gets it back as the cookie, so the page's own requests carry it.
+    public string KeyCookie(Request r, Conn c) =>
+        $"{CookieName}={KeyOf(r)}; Path=/; SameSite=Strict; HttpOnly" + (c.Way == Way.Window ? "" : "; Secure; Max-Age=315360000");
 
     internal void Handle(Request r, Conn c)
     {

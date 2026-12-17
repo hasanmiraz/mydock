@@ -141,11 +141,12 @@ public sealed class Wireless
                 });
                 return;
             }
-            _ = Handshake(so);
+            _ = Handshake(so, ssl => { if (Listening) Server?.Accept(ssl, so, Way.Wifi); else so.Dispose(); });
         }
     }
 
-    async Task Handshake(Socket so)
+    /// TLS with this computer's own certificate, for both ways in (Wi‑Fi and the cable); then, on the main loop, `then`
+    internal async Task Handshake(Socket so, Action<SslStream> then)
     {
         try
         {
@@ -166,7 +167,7 @@ public sealed class Wireless
                 ClientCertificateRequired = false,
                 CertificateRevocationCheckMode = X509RevocationMode.NoCheck,
             }, cts.Token);
-            Main.Post(() => { if (Listening) Server?.Accept(ssl, so, lan: true); else so.Dispose(); });
+            Main.Post(() => then(ssl));
         }
         catch { so.Dispose(); }
     }

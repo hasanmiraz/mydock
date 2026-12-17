@@ -1,7 +1,7 @@
 // MyDock: the cable link to an Android phone (mac/Sources/Adb.swift). adb's own server tells us when a phone comes and
 // goes (host:track-devices on 127.0.0.1:5037), so nothing is polled. For each phone that comes: the phone's
-// 127.0.0.1:8790 is pointed at this computer (adb reverse), the MyDock phone app is installed or updated if needed, and
-// started. adb itself is Google's platform-tools: found where Android Studio or the person put it, or fetched on request.
+// 127.0.0.1:8790 is pointed at MyDock's cable port (adb reverse), the MyDock phone app is installed or updated if needed,
+// given the cable's key, and started. adb itself is Google's platform-tools: found where Android Studio or the person put it, or fetched on request.
 
 using System.Net.Sockets;
 using System.Text;
@@ -20,6 +20,7 @@ public sealed class Adb
     public Dictionary<string, string> Devices { get; private set; } = []; // serial -> state
     readonly HashSet<string> ready = [];                                   // phones set up
     public Action<bool>? OnChange;
+    public Func<(string fp, string key)?>? Handover; // what the phone app needs for the cable
     public string Status = "Looking for the phone";
     double retry = 1;
     bool started;
@@ -136,11 +137,11 @@ public sealed class Adb
     {
         if (Exe is not string x) return;
         Status = "Setting up the phone";
-        int port = K.Port;
+        var link = Handover?.Invoke();
         q.Post(() =>
         {
             var t0 = DateTime.UtcNow;
-            if (Util.Run(x, ["-s", s, "reverse", $"tcp:{port}", $"tcp:{port}"], 10)?.code != 0)
+            if (Util.Run(x, ["-s", s, "reverse", $"tcp:{K.Port}", $"tcp:{K.CablePort}"], 10)?.code != 0)
             {
                 Log.W($"adb: reverse failed on {s}");
                 Main.Post(() => Status = "Could not reach the phone");
@@ -165,7 +166,18 @@ public sealed class Adb
                         : $"The phone app could not be installed ({code})";
                 }
             }
-            if (have > 0) Util.Run(x, ["-s", s, "shell", "am", "start", "-n", K.PhoneActivity], 10);
+            if (have > 0)
+            {
+                bool given = GiveKey(x, s, link);
+                Util.Run(x, ["-s", s, "shell", "am", "start", "-n", K.PhoneActivity], 10);
+                // some phones do not wake an app for this: now that it is open, it can be told
+                for (int i = 0; i < 3 && !given; i++) { Thread.Sleep(700); given = GiveKey(x, s, link); }
+                if (!given)
+                {
+                    note += " (the phone app did not take the cable's key)";
+                    problem ??= "The MyDock app on the phone is too old: Reinstall the phone app";
+                }
+            }
             Log.W($"adb: {s} ready in {(int)(DateTime.UtcNow - t0).TotalMilliseconds} ms{note}");
             int h = have;
             Main.Post(() =>
@@ -177,6 +189,16 @@ public sealed class Adb
                 if (!was) OnChange?.Invoke(true);
             });
         });
+    }
+
+    /// Gives the phone app the cable's key. Through the shell's input, so the key is in no list of running programs, and to
+    /// a receiver that only adb may call (it answers 1).
+    static bool GiveKey(string x, string s, (string fp, string key)? link)
+    {
+        if (link is not var (fp, key)) return false;
+        // the flags: an app that was never opened is told too, and at once
+        var r = Util.Run(x, ["-s", s, "shell"], 10, $"am broadcast -f 268435488 -n {K.PhoneKeyReceiver} --es fp {fp} --es key {key} </dev/null\nexit\n");
+        return r?.output.Contains("result=1") == true;
     }
 
     static int InstalledVersion(string x, string s)

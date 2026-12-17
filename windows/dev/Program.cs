@@ -3,7 +3,8 @@
 //
 //   MYDOCK_DATA=/tmp/mydock-test dotnet run --project windows/dev
 //
-// Ports: 18790 (cable) and 18791 (Wi‑Fi), or MYDOCK_PORT / MYDOCK_PORT+1. Test-only route, with the cable cookie:
+// Ports: 18790 (the window), 18791 (Wi‑Fi) and 18792 (cable), or MYDOCK_PORT and the two after it. The window's key is in
+// the file window-key in the data folder (the real MyDock never writes it down). Test-only route, with that key:
 // POST /dev/call?op=<bridge op> with the op's data as the body, answers what the Customise window would get.
 //
 //   dotnet run --project windows/dev -- --clean a.json b.json    prints each file's settings after Config.Clean, one line each
@@ -35,7 +36,7 @@ if (args is ["--clean", .. var cleanFiles])
 
 var port = int.TryParse(Environment.GetEnvironmentVariable("MYDOCK_PORT"), out var pp) ? pp : 18790;
 if (port is 8790 or 8791) { Console.Error.WriteLine("not on MyDock's own ports"); return 1; }
-K.Port = port; K.LanPort = port + 1;
+K.Port = port; K.LanPort = port + 1; K.CablePort = port + 2;
 Log.Echo = true;
 
 var q = new BlockingCollection<Action>();
@@ -45,11 +46,12 @@ var app = new App(pf);
 q.Add(() =>
 {
     app.Start();
+    Util.WriteAtomic(K.P("window-key"), app.Server.WindowKey);
     var route = app.Server.Handler!;
     app.Server.Handler = (r, c) =>
     {
         if (r.Path != "/dev/call") { route(r, c); return; }
-        if (c.Lan || !app.Server.Authorized(r, c)) { c.Fail(401, "not allowed"); return; }
+        if (c.Way != Way.Window || !app.Server.Authorized(r, c)) { c.Fail(401, "not allowed"); return; }
         var op = r.Q("op") ?? "";
         if (op == "qrLink") { c.Json(new JsonObject { ["value"] = app.Wireless.QrLink()?.link }); return; } // test only: the link a QR code holds
         JsonNode? data = r.Body.Length == 0 ? null : JsonValue.Create(Encoding.UTF8.GetString(r.Body));
@@ -59,7 +61,7 @@ q.Add(() =>
             else c.Json(new JsonObject { ["value"] = t.Result?.DeepClone() });
         }));
     };
-    Console.WriteLine($"dev: http://127.0.0.1:{K.Port}/  (data {K.DataDir}); cookie token in {K.P("token")}");
+    Console.WriteLine($"dev: http://127.0.0.1:{K.Port}/  (data {K.DataDir}); key in {K.P("window-key")}");
 });
 foreach (var a in q.GetConsumingEnumerable()) a();
 return 0;

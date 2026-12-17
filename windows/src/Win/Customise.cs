@@ -126,7 +126,8 @@ public sealed class Customise
             wv.FrameNavigationStarting += (_, e) => { if (!Ours(e.Uri)) e.Cancel = true; };
             wv.NewWindowRequested += (_, e) => { e.Handled = true; Outside(e.Uri); };
             wv.WebMessageReceived += OnMessage;
-            wv.Navigate($"http://127.0.0.1:{K.Port}/customise");
+            // the window's own key goes along, and the page gets it as its cookie: no other program can open the page
+            wv.NavigateWithWebResourceRequest(env.CreateWebResourceRequest($"http://127.0.0.1:{K.Port}/customise", "GET", null, $"X-MyDock-Device: {app.Server.WindowKey}\r\n"));
             c.MoveFocus(CoreWebView2MoveFocusReason.Programmatic);
         }
         catch (WebView2RuntimeNotFoundException)
