@@ -1,6 +1,7 @@
 // MyDock on the phone: one full-screen page from the Mac.
 // The page comes through the USB cable (adb reverse tcp:8790) when it is plugged in, and otherwise over Wi-Fi
-// from the Mac this phone was paired with (encrypted, and only from that Mac: its certificate is pinned).
+// from the Mac this phone was paired with. Both are encrypted, and only that Mac is accepted: its certificate is pinned
+// (for the cable, adb brings it: CableKey).
 // This app only holds the page, keeps it full screen, finds the Mac, pairs with it, and lets the page
 // set the brightness and vibrate.
 
@@ -57,7 +58,6 @@ import org.json.JSONObject;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.net.HttpURLConnection;
 import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.URL;
@@ -80,7 +80,8 @@ import javax.net.ssl.TrustManager;
 import javax.net.ssl.X509TrustManager;
 
 public class MainActivity extends Activity {
-    static final String USB_HOME = "http://127.0.0.1:8790/";
+    static final int USB_PORT = 8790;
+    static final String USB_HOME = "https://127.0.0.1:" + USB_PORT + "/";
     static final int LAN_PORT = 8791;
     static final String SERVICE = "_mydock._tcp";
 
@@ -271,22 +272,22 @@ public class MainActivity extends Activity {
             @Override
             public void onReceivedHttpError(WebView v, WebResourceRequest r, WebResourceResponse e) {
                 // the Mac (pinned, so it is the real one) no longer knows this phone
-                if (r.isForMainFrame() && via != null && !via.isEmpty() && e.getStatusCode() == 401) unpair("The Mac removed this phone. Pair it again to use Wi‑Fi.");
+                if (!r.isForMainFrame() || via == null || e.getStatusCode() != 401) return;
+                if (via.isEmpty()) showWaiting(); else unpair("The Mac removed this phone. Pair it again to use Wi‑Fi.");
             }
             @Override
             public void onReceivedSslError(WebView v, SslErrorHandler h, SslError e) {
-                // the Mac's certificate is its own (not from an authority): accept exactly the one this phone paired with
-                String fp = prefs.getString("fp", null);
+                // the Mac's certificate is its own (not from an authority): accept exactly the one this phone paired with (the cable: the one adb told)
+                String fp = via == null ? null : prefs.getString(via.isEmpty() ? "cableFp" : "fp", null);
                 X509Certificate c = e.getCertificate() == null ? null : e.getCertificate().getX509Certificate();
                 Uri u = Uri.parse(e.getUrl());
                 boolean ok = false;
-                try { ok = via != null && !via.isEmpty() && via.equals(u.getHost()) && fp != null && c != null && fp.equals(sha256(c.getEncoded())); } catch (Exception x) { }
+                try { ok = ours(u) && fp != null && c != null && fp.equals(sha256(c.getEncoded())); } catch (Exception x) { }
                 if (ok) { h.proceed(); return; }
                 h.cancel();
-                if (via != null && !via.isEmpty()) {
-                    setNote("The Mac at " + via + " is not the one this phone paired with.");
-                    showWaiting();
-                }
+                if (via == null) return;
+                if (!via.isEmpty()) setNote("The Mac at " + via + " is not the one this phone paired with.");
+                showWaiting();
             }
             @Override
             public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
@@ -306,8 +307,7 @@ public class MainActivity extends Activity {
     String home(String host) { return host.isEmpty() ? USB_HOME : "https://" + host + ":" + lanPort() + "/"; }
     boolean ours(Uri u) {
         if (via == null || u == null) return false;
-        if (via.isEmpty()) return "http".equals(u.getScheme()) && "127.0.0.1".equals(u.getHost()) && u.getPort() == 8790;
-        return "https".equals(u.getScheme()) && via.equals(u.getHost()) && u.getPort() == lanPort();
+        return "https".equals(u.getScheme()) && (via.isEmpty() ? "127.0.0.1" : via).equals(u.getHost()) && u.getPort() == (via.isEmpty() ? USB_PORT : lanPort());
     }
     boolean paired() { return prefs.getString("token", null) != null; }
 
@@ -364,11 +364,11 @@ public class MainActivity extends Activity {
         setNote("");
         waiting.setVisibility(View.GONE);
         web.setVisibility(View.VISIBLE);
-        if (host.isEmpty()) { web.loadUrl(USB_HOME); return; }
-        prefs.edit().putString("host", host).apply();
         Map<String, String> h = new HashMap<>();
-        h.put("X-MyDock-Device", prefs.getString("token", ""));
+        h.put("X-MyDock-Device", prefs.getString(host.isEmpty() ? "cableKey" : "token", ""));
         web.loadUrl(home(host), h);
+        if (host.isEmpty()) return;
+        prefs.edit().putString("host", host).apply();
         probe.postDelayed(usbWatch, 5000);
     }
 
@@ -398,6 +398,21 @@ public class MainActivity extends Activity {
         }
     };
 
+    /** The page's stream broke (a pulled cable, weak Wi-Fi): look for the Mac the other way while the page stays up.
+     *  If the Mac still answers the way the page came, the page reconnects by itself. Runs on the probe thread. */
+    void lookElsewhere(String now) {
+        if (!now.isEmpty() && usbAnswers()) { learnFromUsb(); ui.post(() -> load("")); return; }
+        if (!paired()) return;
+        String fp = prefs.getString("fp", null), token = prefs.getString("token", null);
+        if (now.isEmpty() && usbAnswers()) return;
+        for (String h : candidates()) {
+            int code = https(h, lanPort(), null, "/api/ok", null, fp, token, 1200).code;
+            if (code < 200 || code >= 300) continue;
+            if (!h.equals(now)) ui.post(() -> { if (resumed && now.equals(via)) { via = null; load(h); } });
+            return;
+        }
+    }
+
     void startProbe() {
         if (probe == null || !resumed) return;
         probe.removeCallbacks(check);
@@ -406,41 +421,27 @@ public class MainActivity extends Activity {
 
     void stopProbe() { if (probe != null) { probe.removeCallbacks(check); probe.removeCallbacks(usbWatch); } }
 
-    // the cable can be in while MyDock on the Mac is not running, so ask the Mac itself rather than just opening a socket
-    static boolean usbAnswers() {
-        HttpURLConnection c = null;
-        try {
-            c = (HttpURLConnection) new URL(USB_HOME + "favicon.ico").openConnection();
-            c.setConnectTimeout(1000);
-            c.setReadTimeout(1500);
-            c.setUseCaches(false);
-            return c.getResponseCode() == 204;
-        } catch (Exception e) {
-            return false;
-        } finally {
-            if (c != null) c.disconnect();
-        }
+    /** The Mac at the other end of the cable, and nothing else: it has the certificate adb told us, and knows our key. */
+    boolean usbAnswers() { return cable("/api/ok").code == 200; }
+
+    Resp cable(String path) {
+        String fp = prefs.getString("cableFp", null), key = prefs.getString("cableKey", null);
+        if (fp == null || key == null) return new Resp(); // never plugged in yet
+        return https("127.0.0.1", USB_PORT, null, path, null, fp, key, 1200);
     }
 
     /** Over the cable the Mac is surely itself: note its Wi-Fi certificate, so pairing and Wi-Fi can check it. */
     void learnFromUsb() {
-        HttpURLConnection c = null;
         try {
-            c = (HttpURLConnection) new URL(USB_HOME + "api/hello").openConnection();
-            c.setConnectTimeout(1000);
-            c.setReadTimeout(1500);
-            c.setUseCaches(false);
-            if (c.getResponseCode() != 200) return;
-            JSONObject j = new JSONObject(read(c.getInputStream()));
+            Resp r = cable("/api/hello");
+            if (r.code != 200) return;
+            JSONObject j = new JSONObject(r.body);
             String id = j.optString("id"), fp = j.optString("fp");
             if (id.isEmpty() || fp.length() != 64) return;
             SharedPreferences.Editor e = prefs.edit().putString("known:" + id, fp);
             if (id.equals(prefs.getString("macId", null))) e.putString("fp", fp).putString("macName", j.optString("name", "the Mac"));
             e.apply();
-        } catch (Exception e) {
-        } finally {
-            if (c != null) c.disconnect();
-        }
+        } catch (Exception e) { }
     }
 
     LinkedHashSet<String> candidates() {
@@ -698,6 +699,7 @@ public class MainActivity extends Activity {
     /** pin = the certificate fingerprint to accept; null accepts any and reports it (first contact, before pairing). */
     Resp https(String host, int port, String method, String path, String json, String pin, String token, int timeout) {
         Resp r = new Resp();
+        if (pin == null && token != null) return r; // a key goes only to the Mac it is for
         HttpsURLConnection c = null;
         final String[] seen = new String[1];
         try {
@@ -846,13 +848,16 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public int version() { return versionCode; }
 
+        /** The page's stream just broke: see if there is another way to the Mac while the page waits for this one. */
+        @JavascriptInterface
+        public void broke() { ui.post(() -> { String now = via; if (now != null) probe.post(() -> lookElsewhere(now)); }); }
+
         /** The page lost the Mac (0) or was refused (401): look for it again, by cable or Wi-Fi. */
         @JavascriptInterface
         public void lost(int why) {
             ui.post(() -> {
                 if (via == null) return;
-                if (why == 401 && via.isEmpty()) { web.reload(); return; } // over the cable the page gets a new cookie
-                if (why == 401) {
+                if (why == 401 && !via.isEmpty()) {
                     String h = via, fp = prefs.getString("fp", null), token = prefs.getString("token", null);
                     probe.post(() -> {
                         if (https(h, lanPort(), null, "/api/ok", null, fp, token, 2000).code == 401) unpair("The Mac removed this phone. Pair it again to use Wi‑Fi.");

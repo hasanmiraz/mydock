@@ -1,8 +1,9 @@
-// MyDock: the phone's only link to the Mac. A small HTTP/1.1 server on 127.0.0.1 (the phone reaches it through
-// `adb reverse`), with one Server-Sent Events stream per phone instead of polling.
+// MyDock: the phone's only link to the Mac. A small HTTP/1.1 server with one Server-Sent Events stream per phone instead
+// of polling. Three ways in: the cable (Cable.swift), Wi‑Fi (Wireless.swift), and 127.0.0.1:8790 for the Customise window.
 //
-// Safety: only requests that name this server as their Host are answered (no DNS rebinding), and everything except the
-// page itself needs the SameSite=Strict cookie the page sets, so other web pages on the Mac cannot read or drive it.
+// Safety: every way in needs its own key, the page itself included, so no other program or app gets one by asking. On this
+// Mac and over the cable only requests that name this server as their Host are answered (no DNS rebinding), and the key
+// travels in a SameSite=Strict cookie, so web pages cannot use it.
 
 import Foundation
 import Network
@@ -17,6 +18,8 @@ struct Request {
     func qi(_ k: String) -> Int? { query[k].flatMap { Int($0) } }
 }
 
+enum Way { case window, cable, wifi }
+
 final class Conn {
     let c: NWConnection
     var buf = Data()
@@ -24,10 +27,11 @@ final class Conn {
     var closed = false
     var idle: DispatchWorkItem?
     weak var server: HTTPServer?
-    let lan: Bool          // came over Wi‑Fi (TLS), not through the USB cable
+    let via: Way
+    var lan: Bool { via == .wifi }
     var device: String?    // the paired phone it proved to be (Wi‑Fi only)
 
-    init(_ c: NWConnection, _ s: HTTPServer, lan: Bool) { self.c = c; self.server = s; self.lan = lan }
+    init(_ c: NWConnection, _ s: HTTPServer, via: Way) { self.c = c; self.server = s; self.via = via }
 
     func start() {
         c.stateUpdateHandler = { [weak self] st in
@@ -154,18 +158,12 @@ final class HTTPServer {
     var conns: [ObjectIdentifier: Conn] = [:]
     var onStreams: ((Int) -> Void)?
     weak var wireless: Wireless?
+    weak var cable: Cable?
     let cookieName = "mydock"
-    let token: String
+    let windowKey = Wireless.randomToken(32) // the Customise window's: new each time MyDock starts, never written down
 
     init() {
-        let f = supportDir + "/token"
-        if let t = try? String(contentsOfFile: f, encoding: .utf8), t.count >= 32 { token = t.trimmingCharacters(in: .whitespacesAndNewlines) }
-        else {
-            var b = [UInt8](repeating: 0, count: 24)
-            _ = SecRandomCopyBytes(kSecRandomDefault, b.count, &b)
-            token = Data(b).base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
-            writeFileAtomic(f, Data(token.utf8))
-        }
+        try? fm.removeItem(atPath: supportDir + "/token") // 1.0.0 kept one key for the cable and the window here
         Timer.scheduledTimer(withTimeInterval: 20, repeats: true) { [weak self] _ in self?.streams.values.forEach { $0.ping() } }.tolerance = 2
     }
 
@@ -175,7 +173,7 @@ final class HTTPServer {
         p.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: NWEndpoint.Port(rawValue: K.port)!)
         do {
             let l = try NWListener(using: p)
-            l.newConnectionHandler = { [weak self] c in self?.accept(c, lan: false) }
+            l.newConnectionHandler = { [weak self] c in self?.accept(c, via: .window) }
             l.stateUpdateHandler = { [weak self] st in
                 if case .failed(let e) = st {
                     log("server: \(e); trying again in 3 s")
@@ -191,9 +189,10 @@ final class HTTPServer {
         }
     }
 
-    func accept(_ c: NWConnection, lan: Bool) {
-        guard conns.count < 64 else { c.cancel(); return }
-        let conn = Conn(c, self, lan: lan)
+    func accept(_ c: NWConnection, via: Way) {
+        // Wi‑Fi gets at most 48 of the 64 places, so nobody on the network can keep the cable out
+        guard conns.count < 64, via != .wifi || conns.values.filter({ $0.lan }).count < 48 else { c.cancel(); return }
+        let conn = Conn(c, self, via: via)
         conns[ObjectIdentifier(conn)] = conn // kept here until it closes
         conn.start()
     }
@@ -205,20 +204,29 @@ final class HTTPServer {
         }
         return nil
     }
-    /// USB: the cookie the page set. Wi‑Fi: a paired phone's own key, as a header (first load) or the cookie.
+    /// The key a request carries: a header (the first load, from the phone app or the window) or the cookie after that.
+    private func key(_ r: Request) -> String? { r.headers["x-mydock-device"] ?? cookie(r) }
+    /// Wi‑Fi: a paired phone's own key. Cable: the key handed over through adb. Window: the one made for it.
     func authorized(_ r: Request, _ c: Conn) -> Bool {
-        if c.lan {
-            guard let t = r.headers["x-mydock-device"] ?? cookie(r), let id = wireless?.device(for: t) else { return false }
+        guard let t = key(r) else { return false }
+        switch c.via {
+        case .wifi:
+            guard let id = wireless?.device(for: t) else { return false }
             c.device = id
             return true
+        case .cable: return cable.map { same(t, $0.key) } ?? false
+        case .window: return same(t, windowKey)
         }
-        return cookie(r) == token
     }
-    var cookieHeader: String { "\(cookieName)=\(token); Path=/; SameSite=Strict; HttpOnly; Max-Age=315360000" }
-    /// Wi‑Fi: the phone's key becomes the cookie, so the page's own requests carry it
-    func lanCookie(_ r: Request) -> String? {
-        guard let t = r.headers["x-mydock-device"] ?? cookie(r) else { return nil }
-        return "\(cookieName)=\(t); Path=/; Secure; SameSite=Strict; HttpOnly; Max-Age=315360000"
+    /// takes the same time whatever is wrong
+    private func same(_ a: String, _ b: String) -> Bool {
+        let x = Array(a.utf8), y = Array(b.utf8)
+        guard x.count == y.count else { return false }
+        return zip(x, y).reduce(UInt8(0)) { $0 | ($1.0 ^ $1.1) } == 0
+    }
+    /// A request that proved itself with its key gets it back as the cookie, so the page's own requests carry it.
+    func keyCookie(_ r: Request, _ c: Conn) -> String {
+        "\(cookieName)=\(key(r) ?? ""); Path=/; SameSite=Strict; HttpOnly" + (c.via == .window ? "" : "; Secure; Max-Age=315360000")
     }
 
     func handle(_ r: Request, _ c: Conn) {

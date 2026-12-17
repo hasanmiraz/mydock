@@ -79,6 +79,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let page = PhonePage()
     let adb = Adb()
     let wireless = Wireless()
+    let cable = Cable()
     var apps: RunningApps!
     var clip: Clipboard!
     var lock: LockWatch!
@@ -115,6 +116,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         server.handler = { [unowned self] r, c in self.route(r, c) }
         server.wireless = wireless
         wireless.server = server
+        server.cable = cable
+        cable.server = server
+        cable.wireless = wireless
+        adb.handover = { [unowned self] in self.cable.handover }
         wireless.onChange = { [unowned self] in self.customise?.wirelessChanged() }
         server.onStreams = { [unowned self] n in
             let was = self.phones
@@ -134,6 +139,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
 
         server.start()
+        cable.start()
         wireless.set(config.wirelessOn)
         apps.start()
         clip.start()
@@ -166,20 +172,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let p = r.path
         switch p {
         case "/", "/index.html":
-            if c.lan {
-                guard server.authorized(r, c), let ck = server.lanCookie(r) else { c.fail(401, "pair this phone with MyDock first"); return }
-                c.send(200, "text/html; charset=utf-8", page.get(), headers: ["Set-Cookie": ck]); return
-            }
-            c.send(200, "text/html; charset=utf-8", page.get(), headers: ["Set-Cookie": server.cookieHeader]); return
+            guard server.authorized(r, c) else { c.fail(401, c.lan ? "pair this phone with MyDock first" : "not allowed"); return }
+            c.send(200, "text/html; charset=utf-8", page.get(), headers: ["Set-Cookie": server.keyCookie(r, c)]); return
         case "/customise":
-            if c.lan { c.fail(404, "not here"); return } // Customise is for the Mac only
-            c.send(200, "text/html; charset=utf-8", fm.contents(atPath: resDir + "/customise/customise.html") ?? Data(), headers: ["Set-Cookie": server.cookieHeader]); return
+            guard c.via == .window else { c.fail(404, "not here"); return } // Customise is for the Mac only
+            guard server.authorized(r, c) else { c.fail(401, "Customise opens from MyDock's menu"); return }
+            c.send(200, "text/html; charset=utf-8", fm.contents(atPath: resDir + "/customise/customise.html") ?? Data(), headers: ["Set-Cookie": server.keyCookie(r, c)]); return
         case "/favicon.ico":
             c.send(204, "text/plain", Data()); return
         case "/api/hello":
             wireless.prepareCode() // the phone notes the Wi‑Fi certificate over the cable, before it ever uses Wi‑Fi
             c.json(["os": "mac", "host": wireless.macName, "name": wireless.macName, "id": wireless.macId, "fp": wireless.fingerprint, "port": Int(Wireless.port), "wireless": wireless.listening]); return
         case "/api/join":
+            guard c.lan else { c.fail(404, "not here"); return }
             pair(r, c); return
         default: break
         }
@@ -251,8 +256,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return f
     }
 
-    /// A phone pairs with the password (over Wi‑Fi, or through the cable). Only JSON is accepted, which a web page on
-    /// this Mac cannot send to it without asking first (and nothing here answers that ask).
+    /// A phone pairs over Wi‑Fi, with the password or a QR code. Only JSON is accepted, which a web page cannot send here
+    /// without asking first (and nothing here answers that ask).
     private func pair(_ r: Request, _ c: Conn) {
         guard r.method == "POST" else { c.fail(405, "POST only"); return }
         guard (r.headers["content-type"] ?? "").lowercased().hasPrefix("application/json"),

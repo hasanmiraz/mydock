@@ -1,6 +1,6 @@
 // MyDock: the USB link to the phone. adb's own server tells us when a phone comes and goes (host:track-devices on
-// 127.0.0.1:5037), so nothing is polled. For each phone that comes: the phone's 127.0.0.1:8790 is pointed at the Mac
-// (adb reverse), the MyDock phone app is installed or updated if needed, and started.
+// 127.0.0.1:5037), so nothing is polled. For each phone that comes: the phone's 127.0.0.1:8790 is pointed at MyDock's
+// cable port (adb reverse), the MyDock phone app is installed or updated if needed, given the cable's key, and started.
 
 import Foundation
 import Network
@@ -17,6 +17,7 @@ final class Adb {
     var onChange: ((Bool) -> Void)?
     var status = "Looking for the phone"
     var retry = 1.0
+    var handover: (() -> (fp: String, key: String)?)? // what the phone app needs for the cable
 
     init() {
         exe = [ "/opt/homebrew/bin/adb", home + "/Library/Android/sdk/platform-tools/adb", "/usr/local/bin/adb", resDir + "/adb"]
@@ -104,10 +105,11 @@ final class Adb {
     func setup(_ s: String, forceInstall: Bool = false) {
         guard let x = exe else { return }
         status = "Setting up the phone"
+        let link = handover?()
         q.async { [weak self] in
             guard let self = self else { return }
             let t0 = Date()
-            guard run(x, ["-s", s, "reverse", "tcp:\(K.port)", "tcp:\(K.port)"], timeout: 10)?.code == 0 else {
+            guard run(x, ["-s", s, "reverse", "tcp:\(K.port)", "tcp:\(Cable.port)"], timeout: 10)?.code == 0 else {
                 log("adb: reverse failed on \(s)")
                 DispatchQueue.main.async { self.status = "Could not reach the phone" }
                 return
@@ -128,7 +130,16 @@ final class Adb {
                         : "The phone app could not be installed (\(code))"
                 }
             }
-            if have > 0 { run(x, ["-s", s, "shell", "am", "start", "-n", K.phoneActivity], timeout: 10) }
+            if have > 0 {
+                var given = self.giveKey(s, link)
+                run(x, ["-s", s, "shell", "am", "start", "-n", K.phoneActivity], timeout: 10)
+                // some phones do not wake an app for this: now that it is open, it can be told
+                for _ in 0..<3 where !given { Thread.sleep(forTimeInterval: 0.7); given = self.giveKey(s, link) }
+                if !given {
+                    note += " (the phone app did not take the cable's key)"
+                    if problem == nil { problem = "The MyDock app on the phone is too old: Reinstall the phone app" }
+                }
+            }
             log("adb: \(s) ready in \(Int(Date().timeIntervalSince(t0) * 1000)) ms\(note)")
             DispatchQueue.main.async {
                 guard self.devices[s] == "device" else { return }
@@ -138,6 +149,15 @@ final class Adb {
                 if !was { self.onChange?(true) }
             }
         }
+    }
+
+    /// Gives the phone app the cable's key. Through the shell's input, so the key is in no list of running programs, and to
+    /// a receiver that only adb may call (it answers 1).
+    private func giveKey(_ s: String, _ link: (fp: String, key: String)?) -> Bool {
+        guard let x = exe, let l = link else { return false }
+        // the flags: an app that was never opened is told too, and at once
+        let r = run(x, ["-s", s, "shell"], timeout: 10, input: "am broadcast -f 268435488 -n \(K.phoneKeyReceiver) --es fp \(l.fp) --es key \(l.key) </dev/null\nexit\n")
+        return r?.out.contains("result=1") == true
     }
 
     private func installedVersion(_ s: String) -> Int {

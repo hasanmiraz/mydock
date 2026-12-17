@@ -79,22 +79,12 @@ final class Wireless {
     private func start() {
         guard listener == nil else { return }
         if identity == nil && !loadIdentity() { problem = "The Wi‑Fi certificate could not be made"; onChange?(); return }
-        guard let id = identity, let sid = sec_identity_create(id) else { return }
-        let tls = NWProtocolTLS.Options()
-        sec_protocol_options_set_local_identity(tls.securityProtocolOptions, sid)
-        sec_protocol_options_set_min_tls_protocol_version(tls.securityProtocolOptions, .TLSv12)
-        let tcp = NWProtocolTCP.Options()
-        tcp.enableKeepalive = true
-        tcp.keepaliveIdle = 30
-        tcp.noDelay = true
-        let p = NWParameters(tls: tls, tcp: tcp)
-        p.allowLocalEndpointReuse = true
-        p.includePeerToPeer = false
+        guard let p = tlsParameters() else { return }
         do {
             let l = try NWListener(using: p, on: NWEndpoint.Port(rawValue: Wireless.port)!)
             l.service = NWListener.Service(name: macName, type: Wireless.service, domain: nil,
                                            txtRecord: NWTXTRecord(["id": macId, "fp": fingerprint, "v": "1", "os": "mac"]))
-            l.newConnectionHandler = { [weak self] c in self?.server?.accept(c, lan: true) }
+            l.newConnectionHandler = { [weak self] c in self?.server?.accept(c, via: .wifi) }
             l.stateUpdateHandler = { [weak self] st in
                 guard let self = self else { return }
                 switch st {
@@ -117,6 +107,22 @@ final class Wireless {
             problem = "Wi‑Fi listener: \(error.localizedDescription)"
             log("wireless: \(error)")
         }
+    }
+
+    /// TLS with this Mac's own certificate, for both ways in (Wi‑Fi and the cable).
+    func tlsParameters() -> NWParameters? {
+        guard identity != nil || loadIdentity(), let id = identity, let sid = sec_identity_create(id) else { return nil }
+        let tls = NWProtocolTLS.Options()
+        sec_protocol_options_set_local_identity(tls.securityProtocolOptions, sid)
+        sec_protocol_options_set_min_tls_protocol_version(tls.securityProtocolOptions, .TLSv12)
+        let tcp = NWProtocolTCP.Options()
+        tcp.enableKeepalive = true
+        tcp.keepaliveIdle = 30
+        tcp.noDelay = true
+        let p = NWParameters(tls: tls, tcp: tcp)
+        p.allowLocalEndpointReuse = true
+        p.includePeerToPeer = false
+        return p
     }
 
     private func stop() {

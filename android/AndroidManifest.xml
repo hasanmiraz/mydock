@@ -33,5 +33,10 @@
             android:exported="false"
             android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density|fontScale" />
+        <!-- takes the cable's key from adb; DUMP is a permission adb has and other apps do not get -->
+        <receiver
+            android:name=".CableKey"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
     </application>
 </manifest>

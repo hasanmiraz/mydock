@@ -7,6 +7,7 @@ enum K {
     static let port: UInt16 = 8790
     static let phonePackage = "com.mydock.panel"
     static let phoneActivity = "com.mydock.panel/.MainActivity"
+    static let phoneKeyReceiver = "com.mydock.panel/.CableKey"
     static let version = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "dev"
 }
 
@@ -55,16 +56,19 @@ func writeFileAtomic(_ path: String, _ d: Data, mode: Int = 0o600) {
 }
 
 // ---------- processes ----------
-/// Runs a program and returns its output (nil if it could not start or ran past the timeout).
+/// Runs a program (input: what it reads, for what must not show in the list of running programs) and returns its output (nil if it could not start or ran past the timeout).
 @discardableResult
-func run(_ exe: String, _ args: [String], timeout: Double = 15) -> (code: Int32, out: String)? {
+func run(_ exe: String, _ args: [String], timeout: Double = 15, input: String? = nil) -> (code: Int32, out: String)? {
     let p = Process()
     p.executableURL = URL(fileURLWithPath: exe)
     p.arguments = args
     let pipe = Pipe()
     p.standardOutput = pipe
     p.standardError = pipe
-    p.standardInput = FileHandle.nullDevice
+    let feed = input.map { _ in Pipe() }
+    // written before it starts (a pipe holds far more than this), so a program that ends early cannot hurt
+    if let f = feed { f.fileHandleForWriting.write(Data(input!.utf8)); try? f.fileHandleForWriting.close() }
+    p.standardInput = feed ?? FileHandle.nullDevice
     do { try p.run() } catch { log("run \(exe): \(error.localizedDescription)"); return nil }
     var data = Data()
     let rd = DispatchQueue(label: "mydock.run.read")

@@ -1,5 +1,5 @@
 // MyDock: the Customise window. A web page (Resources/customise/customise.html, served by MyDock itself so its live
-// preview of the phone can share the phone's cookie) that reads and saves the settings through a message handler only
+// preview of the phone can share this window's cookie) that reads and saves the settings through a message handler only
 // this window has: no web page can change the settings over HTTP. The window's web view is let go when it closes.
 
 import AppKit
@@ -36,7 +36,9 @@ final class CustomiseWindow: NSObject, WKScriptMessageHandlerWithReply, NSWindow
             win.backgroundColor = NSColor(srgbRed: 0x14 / 255, green: 0x13 / 255, blue: 0x11 / 255, alpha: 1)
             win.center()
             win.setFrameAutosaveName("MyDockCustomise")
-            w.load(URLRequest(url: URL(string: "http://127.0.0.1:\(K.port)/customise")!))
+            var r = URLRequest(url: URL(string: "http://127.0.0.1:\(K.port)/customise")!)
+            r.setValue(app.server.windowKey, forHTTPHeaderField: "X-MyDock-Device") // the page gets it as its cookie
+            w.load(r)
             window = win
             web = w
         }
