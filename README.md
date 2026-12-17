@@ -60,6 +60,14 @@ How long it keeps working depends on the account:
 - **Free Apple ID:** the app stops opening after **7 days**. Run it from Xcode again to renew it (your pairing is kept).
 - **Paid Apple Developer Program ($99 a year):** it lasts **a year**.
 
+## The phone's screen
+
+The phone can stay on all day without burning its screen in: the picture moves by one point every minute, it dims after 10
+minutes without a touch, and after 30 minutes (or one minute after the computer locks) it gives way to a clock on
+black that is somewhere else every minute: a simple one, or the Bat theme, where dark bats recolour it and push it around.
+A touch, or unlocking the computer, brings the pages back. All of it is in
+Customise → Phone.
+
 ## Windows
 
 The same panel for a Windows PC (Windows 10 1809 or later, Windows 11; Arm or x64): Shortcuts, Running apps, Clipboard and

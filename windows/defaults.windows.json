@@ -155,6 +155,9 @@
   "phone": {
     "homeAfter": 120,
     "dimAfter": 10,
+    "restAfter": 30,
+    "clock": "simple",
+    "shift": true,
     "notifications": true,
     "vibrate": true,
     "evening": {

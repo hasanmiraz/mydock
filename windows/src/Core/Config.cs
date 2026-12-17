@@ -269,6 +269,9 @@ public sealed class Config
         {
             ["homeAfter"] = Num(ph["homeAfter"], 0, 3600, 120),
             ["dimAfter"] = Num(ph["dimAfter"], 0, 240, 10),
+            ["restAfter"] = Num(ph["restAfter"], 0, 240, 30),
+            ["clock"] = One(ph["clock"], ["simple", "bats"], "simple"),
+            ["shift"] = J.B(ph["shift"]) ?? true,
             ["notifications"] = J.B(ph["notifications"]) ?? true,
             ["vibrate"] = J.B(ph["vibrate"]) ?? true,
             ["evening"] = new JsonObject

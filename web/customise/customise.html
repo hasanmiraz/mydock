@@ -252,6 +252,9 @@
     <div class="card">
       <div class="row"><label for="pIdle">Back to the home page<small>Seconds without a touch (0 = never)</small></label><input type="number" id="pIdle" min="0" max="3600"></div>
       <div class="row"><label for="pDim">Dim the screen<small>Minutes without a touch (0 = never)</small></label><input type="number" id="pDim" min="0" max="240"></div>
+      <div class="row"><label for="pRest">Rest clock<small>Minutes without a touch, or one minute after the <span class="hk">Mac</span> locks (0 = never). A touch brings the pages back</small></label><input type="number" id="pRest" min="0" max="240"></div>
+      <div class="row"><label for="pClock">Clock style<small>Both keep moving, so nothing burns into the screen</small></label><button class="btn" id="pRestShow">Show it</button><select id="pClock"><option value="simple">Simple</option><option value="bats">Bat theme</option></select></div>
+      <div class="row"><label for="pShift">Move the picture a little<small>One step a minute, too slow to see, so nothing burns into the phone’s screen</small></label><div class="sw"><input type="checkbox" id="pShift"><span></span></div></div>
       <div class="row" data-feat="notifications"><label for="pNotes"><span class="hk">Mac</span> notifications<small>Show the <span class="hk">Mac</span>’s banners on the phone for 3 seconds</small></label><div class="sw"><input type="checkbox" id="pNotes"><span></span></div></div>
       <div class="row"><label for="pVib">Vibrate on tap</label><div class="sw"><input type="checkbox" id="pVib"><span></span></div></div>
     </div>
@@ -446,7 +449,7 @@
     for (const k of KINDS) $('c_' + k).checked = draft.clipboard.kinds.includes(k);
     // phone
     const p = draft.phone;
-    $('pIdle').value = p.homeAfter; $('pDim').value = p.dimAfter; $('pNotes').checked = p.notifications; $('pVib').checked = p.vibrate;
+    $('pIdle').value = p.homeAfter; $('pDim').value = p.dimAfter; $('pRest').value = p.restAfter; $('pClock').value = p.clock; $('pShift').checked = p.shift; $('pNotes').checked = p.notifications; $('pVib').checked = p.vibrate;
     $('wOn').checked = !!(draft.wireless && draft.wireless.on);
     $('nOn').checked = p.evening.on; $('nStart').value = p.evening.from; $('nEnd').value = p.evening.to; $('nB').value = Math.round(p.evening.light * 100);
   }
@@ -732,6 +735,10 @@
   bind('cShots', (x) => draft.clipboard.screenshots = x.checked);
   bind('pIdle', (x) => draft.phone.homeAfter = Math.max(0, Math.min(3600, +x.value || 0)));
   bind('pDim', (x) => draft.phone.dimAfter = Math.max(0, Math.min(240, +x.value || 0)));
+  bind('pRest', (x) => draft.phone.restAfter = Math.max(0, Math.min(240, +x.value || 0)));
+  bind('pClock', (x) => draft.phone.clock = x.value);
+  bind('pShift', (x) => draft.phone.shift = x.checked);
+  $('pRestShow').addEventListener('click', () => { if (pv.contentWindow) pv.contentWindow.postMessage({ t: 'rest' }, location.origin); });
   bind('pNotes', (x) => draft.phone.notifications = x.checked);
   bind('pVib', (x) => draft.phone.vibrate = x.checked);
   bind('nOn', (x) => draft.phone.evening.on = x.checked);

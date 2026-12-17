@@ -327,7 +327,7 @@ so what is stored and sent always has this shape (keys sorted when sent):
   "apps": {"pins": [], "stats": true, "meters": ["cpu","gpu","mem","net"], "weather": true, "clock": true},
   "clipboard": {"keep": 20, "screenshots": true, "kinds": ["text","image","files"], "size": "medium"},
   "media": {"playing": true, "volume": true, "output": true},
-  "phone": {"homeAfter": 120, "dimAfter": 10, "notifications": true, "vibrate": true,
+  "phone": {"homeAfter": 120, "dimAfter": 10, "restAfter": 30, "clock": "simple", "shift": true, "notifications": true, "vibrate": true,
             "evening": {"on": true, "from": "23:00", "to": "07:00", "light": 0.04}},
   "wireless": {"on": false}
 }
@@ -361,7 +361,8 @@ so what is stored and sent always has this shape (keys sorted when sent):
 - `clipboard.keep`: 5–100 (default 20). `screenshots`: default true. `kinds`: as `meters`, of `text image files`. `size`:
   `small`, `medium` (default) or `large`. `kinds` and `size` are only what the phone shows: the computer keeps every kind.
 - `media.playing`, `volume`, `output`: which parts the Media page shows, default true.
-- `phone.homeAfter` (seconds) 0–3600 (120), `dimAfter` (minutes) 0–240 (10), `notifications` (true), `vibrate` (true), `evening.on` (true),
+- `phone.homeAfter` (seconds) 0–3600 (120), `dimAfter` (minutes) 0–240 (10), `restAfter` (minutes until the
+  rest clock, which also comes a minute after the computer locks; 0 = never) 0–240 (30), `clock`: `simple` (default) or `bats` (the Bat theme), `shift` (the picture moves a step a minute) (true), `notifications` (true), `vibrate` (true), `evening.on` (true),
   `evening.from`/`to` `HH:MM` 00:00–23:59 (23:00 / 07:00), `evening.light` (brightness) 0–1 (0.04).
 - `wireless.on` (false). The password and paired phones are **not** in the config (§9).
 - Types, as Swift casts them: a list with one element of the wrong kind counts as not given (a whole `tiles` or `pins` list
@@ -493,8 +494,9 @@ Parts, in this order: `index.html`, `app.css`, `app.js`, `apps.html`, `clip.html
 The hash is taken before step 3, so Mac and PC serve the same `ui` for the same files.
 
 The page reads `window.MyDockNative` (phone apps: `version()`, `setBrightness(v)`, `vibrate(ms)`, `lost(why)`; Android also `broke()`: the stream
-just broke, look for another way while the page stays up) and runs in
-preview mode with `?preview=1` (Customise posts `{t:"config"}` and `{t:"page"}` to it).
+just broke, look for another way while the page stays up, `shift(x, y)`: the picture sits this many points off its place, and
+`rest(on)`: the rest clock is showing, both for the corner label) and runs in
+preview mode with `?preview=1` (Customise posts `{t:"config"}`, `{t:"page"}` and `{t:"rest"}` to it).
 
 ## 13. Files on the computer
 

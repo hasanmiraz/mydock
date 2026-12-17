@@ -100,6 +100,7 @@ public class MainActivity extends Activity {
     Button switchBtn, scanBtn, wifiBtn, forgetBtn;
     Switcher sheet;
     boolean online = false;   // the page has loaded from the computer
+    boolean resting = false;  // the page shows its rest clock: no label over it
     boolean resumed = false;
     boolean tried = false;    // the chosen computer was looked for at least once since the waiting screen came up
     int versionCode = 0;
@@ -268,8 +269,8 @@ public class MainActivity extends Activity {
 
     void showLabel() {
         Computers.Computer c = online && via != null ? pcs.get(on) : null;
-        who.setVisibility(c == null ? View.GONE : View.VISIBLE);
-        corner.setVisibility(c == null ? View.GONE : View.VISIBLE);
+        who.setVisibility(c == null || resting ? View.GONE : View.VISIBLE);
+        corner.setVisibility(c == null || resting ? View.GONE : View.VISIBLE);
         if (c == null) return;
         String k = c.kind();
         String how = via.isEmpty() ? "USB" : "Wi‑Fi";
@@ -447,6 +448,7 @@ public class MainActivity extends Activity {
 
     void setOnline(boolean yes) {
         online = yes;
+        if (!yes) { resting = false; who.setTranslationX(0); who.setTranslationY(0); } // the page that asked for it is gone
         showLabel();
         // the screen stays on only while the panel is showing; while waiting the phone may sleep as usual
         if (yes) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -988,6 +990,16 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public int version() { return versionCode; }
+
+        /** The page moves its picture a step a minute so nothing burns in: the label goes along. In the page's points. */
+        @JavascriptInterface
+        public void shift(float x, float y) {
+            ui.post(() -> { if (online) { who.setTranslationX(dp(Math.max(-8, Math.min(8, x)))); who.setTranslationY(dp(Math.max(-8, Math.min(8, y)))); } });
+        }
+
+        /** The page's rest clock came up (or went): the label would stay lit in one place over it. */
+        @JavascriptInterface
+        public void rest(boolean on) { ui.post(() -> { resting = on && online; showLabel(); }); }
 
         /** The page's stream just broke: see if there is another way to the computer while the page waits for this one. */
         @JavascriptInterface

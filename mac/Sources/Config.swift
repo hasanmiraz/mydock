@@ -174,6 +174,9 @@ final class Config {
         out["phone"] = [
             "homeAfter": max(0, min(3600, (ph["homeAfter"] as? Int) ?? 120)),
             "dimAfter": max(0, min(240, (ph["dimAfter"] as? Int) ?? 10)),
+            "restAfter": max(0, min(240, (ph["restAfter"] as? Int) ?? 30)),
+            "clock": one(ph["clock"], ["simple", "bats"], "simple"),
+            "shift": (ph["shift"] as? Bool) ?? true,
             "notifications": (ph["notifications"] as? Bool) ?? true,
             "vibrate": (ph["vibrate"] as? Bool) ?? true,
             "evening": ["on": (ev["on"] as? Bool) ?? true, "from": hhmm(ev["from"], "23:00"), "to": hhmm(ev["to"], "07:00"),
