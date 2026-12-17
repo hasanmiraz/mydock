@@ -538,8 +538,9 @@ What each host means by the OS‑specific parts of the protocol.
    `windows/defaults.windows.json`. The Windows build uses `web/defaults.windows.json` instead if that file exists.
 2. **Expired QR codes count as a wrong try.** A ticket is 24 random characters and cannot be guessed, so an unknown one could
    answer `403 {"error":"wrong"}` without counting. Both computer apps count it today.
-3. **One paired computer per Android phone.** Pairing with a second computer replaces the first. A list of computers would
-   change the phone app, not this protocol.
+3. **Several computers per Android phone.** The Android app keeps a list, each computer with its own key, and shows the one the
+   person chose; it never moves to another by itself. It tells them apart by `id` and labels them with `os` and `name`
+   (`/api/hello`). Over the cable every computer has the same address, so the app empties its cache when the computer changes.
 4. **`mac-lock` and `macId`** are names on the wire and are the same on Windows. Renaming them has to happen everywhere at once.
 5. **Features a computer lacks.** Customise hides the rows whose `data-feat` is not in `host.features`. They stay in the page,
    because `render()` still sets their fields; only `<option>`s are removed. `status.ax` means nothing on Windows, which

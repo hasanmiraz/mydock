@@ -1,4 +1,4 @@
-// MyDock: scans the pairing QR code shown in Customise → Wi-Fi on the Mac.
+// MyDock: scans the pairing QR code shown in Customise → Wi-Fi on the computer.
 // The back camera's frames are read with ZXing (QR only); the first mydock://join link found is handed back.
 
 package com.mydock.panel;
@@ -78,7 +78,7 @@ public class ScanActivity extends Activity {
         root.addView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         hint = new TextView(this);
-        hint.setText("Point the camera at the QR code in Customise → Wi‑Fi on the Mac");
+        hint.setText("Point the camera at the QR code in Customise → Wi‑Fi on the computer");
         hint.setTextColor(Color.WHITE);
         hint.setTextSize(15);
         hint.setShadowLayer(6, 0, 0, Color.BLACK);

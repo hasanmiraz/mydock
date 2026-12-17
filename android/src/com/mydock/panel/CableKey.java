@@ -13,7 +13,7 @@ public class CableKey extends BroadcastReceiver {
     public void onReceive(Context c, Intent i) {
         String fp = i.getStringExtra("fp"), key = i.getStringExtra("key");
         if (fp == null || key == null || !fp.matches("[0-9a-f]{64}") || !key.matches("[0-9a-f]{64}")) return;
-        boolean kept = c.getSharedPreferences("mydock", Context.MODE_PRIVATE).edit().putString("cableFp", fp).putString("cableKey", key).commit();
+        boolean kept = Computers.of(c).addCable(fp, key); // sealed, next to those of other computers
         if (kept && isOrderedBroadcast()) setResultCode(1); // the computer looks for this
     }
 }

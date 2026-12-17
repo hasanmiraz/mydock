@@ -1,8 +1,9 @@
-// MyDock on the phone: one full-screen page from the Mac.
-// The page comes through the USB cable (adb reverse tcp:8790) when it is plugged in, and otherwise over Wi-Fi
-// from the Mac this phone was paired with. Both are encrypted, and only that Mac is accepted: its certificate is pinned
-// (for the cable, adb brings it: CableKey).
-// This app only holds the page, keeps it full screen, finds the Mac, pairs with it, and lets the page
+// MyDock on the phone: one full-screen page from the computer the person chose (a Mac or a Windows PC).
+// The page comes through the USB cable (adb reverse tcp:8790) when that computer is at its other end, and otherwise over
+// Wi-Fi if this phone is paired with it. Both are encrypted, and only that computer is accepted: its certificate is pinned
+// (for the cable, adb brings it: CableKey). The phone never moves to another computer by itself: the label in the corner
+// says which one it is on, and opens the list to switch (Switcher; the computers are kept in Computers).
+// This app only holds the page, keeps it full screen, finds the computer, pairs with it, and lets the page
 // set the brightness and vibrate.
 
 package com.mydock.panel;
@@ -51,6 +52,7 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 import android.window.OnBackInvokedDispatcher;
 
 import org.json.JSONObject;
@@ -89,22 +91,32 @@ public class MainActivity extends Activity {
     HandlerThread probeThread;
     Handler probe;
     SharedPreferences prefs;
+    Computers pcs;
     FrameLayout root;
     WebView web;
     LinearLayout waiting, btnRow;
-    TextView waitText, note;
-    Button scanBtn, wifiBtn, forgetBtn;
-    boolean online = false;   // the page has loaded from the Mac
+    TextView waitText, note, who;
+    View corner;
+    Button switchBtn, scanBtn, wifiBtn, forgetBtn;
+    Switcher sheet;
+    boolean online = false;   // the page has loaded from the computer
     boolean resumed = false;
+    boolean tried = false;    // the chosen computer was looked for at least once since the waiting screen came up
     int versionCode = 0;
-    // where the page comes from: null = nowhere yet (waiting), "" = the USB cable, else the Mac's Wi-Fi address
-    String via = null;
+    // where the page comes from: null = nowhere yet (waiting), "" = the USB cable, else the computer's Wi-Fi address
+    volatile String via = null;
+    volatile String on = null;      // the computer whose page is showing (its id)
+    String base = "", pin = null;   // that page's address, and the only certificate accepted for it
+    volatile String cableId = null; // the computer at the other end of the cable, when one answers there
+    String cableSeen = null;        // the certificate it showed (probe thread)
+    volatile int gen = 0;           // goes up when a search is over or no longer wanted: what it still finds is ignored
 
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         try { versionCode = (int) getPackageManager().getPackageInfo(getPackageName(), 0).getLongVersionCode(); } catch (Exception e) { }
         prefs = getSharedPreferences("mydock", MODE_PRIVATE);
+        pcs = Computers.of(this);
         if (prefs.getString("device", null) == null) prefs.edit().putString("device", UUID.randomUUID().toString()).apply();
 
         getWindow().setDecorFitsSystemWindows(false);
@@ -150,9 +162,11 @@ public class MainActivity extends Activity {
     public void onConfigurationChanged(Configuration c) {
         super.onConfigurationChanged(c);
         fitButtons(c);
+        placeLabel(c);
+        if (sheet != null) sheet.close();
     }
 
-    /** Upright phone: the two buttons go one under the other, the same width, instead of running off the sides. */
+    /** Upright phone: the buttons go one under the other, the same width, instead of running off the sides. */
     void fitButtons(Configuration c) {
         if (btnRow == null) return;
         boolean narrow = c.screenWidthDp < 520;
@@ -183,13 +197,19 @@ public class MainActivity extends Activity {
         LinearLayout row = btnRow = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER);
+        switchBtn = button("Switch computer", true);
+        switchBtn.setOnClickListener(v -> {
+            String c = cableId, want = pcs.chosen();
+            if (c != null && !c.equals(want)) switchTo(c); else openSwitcher();
+        });
         scanBtn = button("Scan QR code", true);
-        scanBtn.setOnClickListener(v -> { setNote(""); startActivityForResult(new Intent(this, ScanActivity.class), 7); });
+        scanBtn.setOnClickListener(v -> scan());
         wifiBtn = button("", false);
         wifiBtn.setOnClickListener(v -> startPair());
         LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(46));
         bp.setMargins(dp(6), 0, dp(6), 0);
-        row.addView(scanBtn, bp);
+        row.addView(switchBtn, bp);
+        row.addView(scanBtn, new LinearLayout.LayoutParams(bp));
         row.addView(wifiBtn, new LinearLayout.LayoutParams(bp));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.topMargin = dp(22);
@@ -208,11 +228,76 @@ public class MainActivity extends Activity {
         forgetBtn.setAllCaps(false);
         forgetBtn.setTextSize(13);
         forgetBtn.setTextColor(0xFF9A9288);
-        forgetBtn.setOnClickListener(v -> confirmForget());
+        forgetBtn.setOnClickListener(v -> { Computers.Computer c = pcs.get(pcs.chosen()); if (c != null) confirmForget(c); });
         waiting.addView(forgetBtn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         root.addView(waiting, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        makeLabel();
     }
+
+    // ---------- the label in the corner: which computer this is; a tap opens the list ----------
+    void makeLabel() {
+        who = new TextView(this);
+        who.setTextColor(0xFF9A9288);
+        who.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 10.5f); // it has to fit the page's margin whatever the font size
+        who.setIncludeFontPadding(false);
+        who.setGravity(Gravity.CENTER);
+        who.setSingleLine(true);
+        who.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+        who.setOnClickListener(v -> openSwitcher());
+        corner = new View(this);
+        corner.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        corner.setOnClickListener(v -> openSwitcher());
+        root.addView(corner);
+        root.addView(who);
+        placeLabel(getResources().getConfiguration());
+        showLabel();
+    }
+
+    /** In the margin every page leaves free (.pg in app.css): upright 36 at the top, on its side 18 along the bottom, where
+     *  the 36 wide margin beside it takes the tap too. */
+    void placeLabel(Configuration c) {
+        if (who == null) return;
+        boolean tall = c.orientation != Configuration.ORIENTATION_LANDSCAPE;
+        FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(tall ? 36 : 18), (tall ? Gravity.TOP : Gravity.BOTTOM) | Gravity.END);
+        p.setMarginEnd(dp(tall ? 14 : 36));
+        who.setMaxWidth(dp(tall ? c.screenWidthDp / 2f - 34 : 280)); // upright: clear of the camera hole in the middle
+        who.setLayoutParams(p);
+        corner.setLayoutParams(new FrameLayout.LayoutParams(dp(36), dp(tall ? 0 : 64), Gravity.BOTTOM | Gravity.END));
+    }
+
+    void showLabel() {
+        Computers.Computer c = online && via != null ? pcs.get(on) : null;
+        who.setVisibility(c == null ? View.GONE : View.VISIBLE);
+        corner.setVisibility(c == null ? View.GONE : View.VISIBLE);
+        if (c == null) return;
+        String k = c.kind();
+        String how = via.isEmpty() ? "USB" : "Wi‑Fi";
+        who.setText((k.isEmpty() || c.title().contains(k) ? "" : k + " · ") + c.title() + " · " + how + "  ›");
+        who.setContentDescription("Connected to " + c.title() + " by " + how + ". Switch computer");
+    }
+
+    void openSwitcher() {
+        if (sheet != null || !resumed) return;
+        startDiscovery();
+        sheet = new Switcher(this);
+    }
+
+    void sheetClosed() {
+        sheet = null;
+        if (via != null) stopDiscovery();
+        immersive();
+    }
+
+    /** The person chose a computer: leave the one on screen and look for that one, by cable or Wi-Fi. */
+    void switchTo(String id) {
+        pcs.choose(id);
+        if (via != null && id.equals(on)) return;
+        setNote("");
+        showWaiting();
+    }
+
+    void scan() { setNote(""); startActivityForResult(new Intent(this, ScanActivity.class), 7); }
 
     Button button(String text, boolean main) {
         Button b = new Button(this);
@@ -259,34 +344,33 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
-                return !ours(r.getUrl()); // nothing but the Mac's page
+                return !ours(r.getUrl()); // nothing but the computer's page
             }
             @Override
             public void onPageFinished(WebView v, String url) {
-                if (via != null && url != null && url.startsWith(home(via))) setOnline(true);
+                if (via != null && url != null && url.startsWith(base)) setOnline(true);
             }
             @Override
             public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
-                if (r.isForMainFrame() && via != null) showWaiting();
+                if (r.isForMainFrame() && ours(r.getUrl())) showWaiting(); // not for a page that was already left
             }
             @Override
             public void onReceivedHttpError(WebView v, WebResourceRequest r, WebResourceResponse e) {
-                // the Mac (pinned, so it is the real one) no longer knows this phone
-                if (!r.isForMainFrame() || via == null || e.getStatusCode() != 401) return;
-                if (via.isEmpty()) showWaiting(); else unpair("The Mac removed this phone. Pair it again to use Wi‑Fi.");
+                // the computer (pinned, so it is the real one) no longer knows this phone
+                if (!r.isForMainFrame() || !ours(r.getUrl()) || e.getStatusCode() != 401) return;
+                if (via.isEmpty()) showWaiting(); else unpair(on);
             }
             @Override
             public void onReceivedSslError(WebView v, SslErrorHandler h, SslError e) {
-                // the Mac's certificate is its own (not from an authority): accept exactly the one this phone paired with (the cable: the one adb told)
-                String fp = via == null ? null : prefs.getString(via.isEmpty() ? "cableFp" : "fp", null);
+                // the computer's certificate is its own (not from an authority): accept exactly the one this page was opened for
                 X509Certificate c = e.getCertificate() == null ? null : e.getCertificate().getX509Certificate();
                 Uri u = Uri.parse(e.getUrl());
-                boolean ok = false;
-                try { ok = ours(u) && fp != null && c != null && fp.equals(sha256(c.getEncoded())); } catch (Exception x) { }
+                boolean mine = ours(u), ok = false;
+                try { ok = mine && pin != null && c != null && pin.equals(sha256(c.getEncoded())); } catch (Exception x) { }
                 if (ok) { h.proceed(); return; }
                 h.cancel();
-                if (via == null) return;
-                if (!via.isEmpty()) setNote("The Mac at " + via + " is not the one this phone paired with.");
+                if (!mine) return;
+                if (!via.isEmpty()) setNote("The computer at " + via + " is not the one this phone paired with.");
                 showWaiting();
             }
             @Override
@@ -303,114 +387,138 @@ public class MainActivity extends Activity {
         root.addView(web, 0, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
     }
 
-    int lanPort() { return prefs.getInt("port", LAN_PORT); }
-    String home(String host) { return host.isEmpty() ? USB_HOME : "https://" + host + ":" + lanPort() + "/"; }
     boolean ours(Uri u) {
         if (via == null || u == null) return false;
-        return "https".equals(u.getScheme()) && (via.isEmpty() ? "127.0.0.1" : via).equals(u.getHost()) && u.getPort() == (via.isEmpty() ? USB_PORT : lanPort());
+        Uri b = Uri.parse(base);
+        return "https".equals(u.getScheme()) && u.getPort() == b.getPort() && b.getHost() != null && b.getHost().equals(u.getHost());
     }
-    boolean paired() { return prefs.getString("token", null) != null; }
 
-    // ---------- waiting for the Mac ----------
+    // ---------- waiting for the computer ----------
     void showWaiting() {
         via = null;
+        on = null;
+        tried = false;
         setOnline(false);
-        stopProbe();
         web.stopLoading();
         web.loadUrl("about:blank"); // the old page stops its timers and its stream
+        CookieManager.getInstance().removeAllCookies(null); // the page's cookie holds the key: it goes with the page
         web.setVisibility(View.INVISIBLE);
         waiting.setVisibility(View.VISIBLE);
         updateWaiting();
+        stopProbe();
         startProbe();
         startDiscovery();
     }
 
     void updateWaiting() {
+        if (sheet != null) sheet.draw();
         if (via != null) return;
-        String mac = prefs.getString("macName", "the Mac");
-        if (paired()) {
-            waitText.setText("MyDock\n\nWaiting for " + mac + "…\nConnect the USB cable, or be on the same Wi‑Fi as the Mac.");
-            wifiBtn.setVisibility(View.GONE);
-            scanBtn.setVisibility(View.GONE);
-            forgetBtn.setText("Forget " + mac);
-            forgetBtn.setVisibility(View.VISIBLE);
-        } else {
-            waitText.setText("MyDock\n\nWaiting for the Mac…\nConnect the USB cable and open MyDock on the Mac.");
-            String[] m = foundMac();
-            wifiBtn.setText(m != null ? "Password for " + m[4] : "Use the password");
-            wifiBtn.setVisibility(View.VISIBLE);
-            scanBtn.setVisibility(View.VISIBLE);
-            forgetBtn.setVisibility(View.GONE);
-        }
+        Computers.Computer c = pcs.get(pcs.chosen());
+        boolean pairable = c == null || !c.paired();
+        if (c == null) waitText.setText("MyDock\n\nWaiting for a computer…\nConnect the USB cable and open MyDock on the computer.");
+        else if (!tried) waitText.setText("MyDock\n\nConnecting to " + c.title() + "…");
+        else waitText.setText("MyDock\n\nWaiting for " + c.title() + "…\n" + (c.paired()
+                    ? "Connect its USB cable, or be on the same Wi‑Fi."
+                    : "Connect its USB cable, or pair with it over Wi‑Fi."));
+
+        // another computer is on the cable: one tap away
+        Computers.Computer plugged = c == null ? null : pcs.get(cableId);
+        boolean other = plugged != null && !plugged.id.equals(c.id);
+        switchBtn.setText(other ? "Switch to " + plugged.title() + " (USB)" : pcs.all().size() > 1 ? "Switch computer" : "Other computers");
+        switchBtn.setVisibility(c != null && (other || c.paired() || pcs.all().size() > 1) ? View.VISIBLE : View.GONE);
+        boolean pairing = pairable && (c == null || tried);
+        String[] m = foundMac();
+        wifiBtn.setText(m != null ? "Password for " + m[4] : "Use the password");
+        wifiBtn.setVisibility(pairing ? View.VISIBLE : View.GONE);
+        scanBtn.setVisibility(pairing ? View.VISIBLE : View.GONE);
+        if (c != null) forgetBtn.setText("Forget " + c.title());
+        forgetBtn.setVisibility(c != null && tried ? View.VISIBLE : View.GONE);
     }
 
-    void setNote(String s) { ui.post(() -> { note.setText(s == null ? "" : s); note.setVisibility(s == null || s.isEmpty() ? View.GONE : View.VISIBLE); }); }
+    /** A word to the person: on the waiting screen, or over the page when one is showing. */
+    void setNote(String s) {
+        ui.post(() -> {
+            boolean none = s == null || s.isEmpty();
+            if (!none && via != null) { Toast.makeText(this, s, Toast.LENGTH_LONG).show(); return; }
+            note.setText(none ? "" : s);
+            note.setVisibility(none ? View.GONE : View.VISIBLE);
+        });
+    }
 
-    void setOnline(boolean on) {
-        online = on;
+    void setOnline(boolean yes) {
+        online = yes;
+        showLabel();
         // the screen stays on only while the panel is showing; while waiting the phone may sleep as usual
-        if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (yes) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
 
-    /** Shows the page from the cable ("") or from the Mac's Wi-Fi address. */
-    void load(String host) {
-        if (!resumed) return;
-        boolean toUsb = via != null && !via.isEmpty() && host.isEmpty(); // on Wi-Fi and the cable came back
-        if (via != null && !toUsb) return;
-        via = host;
+    /** Shows a computer's page from the cable ("") or from its Wi-Fi address. */
+    void load(String id, String host) {
+        Computers.Computer c = pcs.get(id);
+        if (!resumed || c == null) return;
+        boolean usb = host.isEmpty();
         stopProbe();
-        stopDiscovery();
+        if (sheet == null) stopDiscovery();
+        if (pcs.chosen() == null) pcs.choose(id); // the first computer to answer is the one, until the person switches
+        via = host;
+        on = id;
+        base = usb ? USB_HOME : "https://" + host + ":" + c.port + "/";
+        pin = c.fp;
         setNote("");
+        showLabel();
+        // over the cable every computer has the same address, so the kept icons and clipboard pictures could be another's
+        if (!id.equals(prefs.getString("cacheOf", null))) { web.clearCache(true); prefs.edit().putString("cacheOf", id).apply(); }
         waiting.setVisibility(View.GONE);
         web.setVisibility(View.VISIBLE);
         Map<String, String> h = new HashMap<>();
-        h.put("X-MyDock-Device", prefs.getString(host.isEmpty() ? "cableKey" : "token", ""));
-        web.loadUrl(home(host), h);
-        if (host.isEmpty()) return;
-        prefs.edit().putString("host", host).apply();
+        h.put("X-MyDock-Device", usb ? pcs.cableKey(c.fp) : c.token);
+        web.loadUrl(base, h);
+        if (usb) return;
+        if (!host.equals(c.host)) pcs.update(id, x -> x.host = host);
         probe.postDelayed(usbWatch, 5000);
     }
 
-    // while waiting: the cable first, then the paired Mac on Wi-Fi
+    /** From the probe thread: show that computer, unless the search has been called off meanwhile. */
+    void go(String id, String host, int g) { ui.post(() -> { if (g == gen) load(id, host); }); }
+
+    // while waiting: the chosen computer, by cable first and then over Wi-Fi (before there is a choice: whichever answers)
     final Runnable check = new Runnable() {
         @Override
         public void run() {
-            if (usbAnswers()) { learnFromUsb(); ui.post(() -> load("")); return; }
-            if (paired()) {
-                String fp = prefs.getString("fp", null), token = prefs.getString("token", null);
-                for (String h : candidates()) {
-                    int code = https(h, lanPort(), null, "/api/ok", null, fp, token, 1200).code;
-                    if (code >= 200 && code < 300) { ui.post(() -> load(h)); return; }
-                    if (code == 401) { unpair("The Mac removed this phone. Pair it again to use Wi‑Fi."); break; }
-                }
+            int g = gen;
+            Computers.Computer c = atCable();
+            String want = pcs.chosen();
+            if (c != null && (want == null || want.equals(c.id))) { go(c.id, "", g); return; }
+            for (Computers.Computer x : pcs.all()) {
+                if (want != null && !want.equals(x.id)) continue;
+                String h = atWifi(x, g);
+                if (h != null) { go(x.id, h, g); return; }
             }
-            probe.postDelayed(this, 2000);
+            ui.post(() -> { if (g == gen) { tried = true; updateWaiting(); } });
+            if (g == gen) { probe.removeCallbacks(this); probe.postDelayed(this, 2000); }
         }
     };
 
-    // while on Wi-Fi: the cable is quicker, so it takes over as soon as it is plugged in
+    // while on Wi-Fi: the cable is quicker, so it takes over as soon as it is plugged into the same computer
     final Runnable usbWatch = new Runnable() {
         @Override
         public void run() {
-            if (usbAnswers()) { learnFromUsb(); ui.post(() -> load("")); }
-            else probe.postDelayed(this, 5000);
+            int g = gen;
+            Computers.Computer c = atCable();
+            if (c != null && c.id.equals(on)) go(c.id, "", g);
+            else if (g == gen) { probe.removeCallbacks(this); probe.postDelayed(this, 5000); }
         }
     };
 
-    /** The page's stream broke (a pulled cable, weak Wi-Fi): look for the Mac the other way while the page stays up.
-     *  If the Mac still answers the way the page came, the page reconnects by itself. Runs on the probe thread. */
-    void lookElsewhere(String now) {
-        if (!now.isEmpty() && usbAnswers()) { learnFromUsb(); ui.post(() -> load("")); return; }
-        if (!paired()) return;
-        String fp = prefs.getString("fp", null), token = prefs.getString("token", null);
-        if (now.isEmpty() && usbAnswers()) return;
-        for (String h : candidates()) {
-            int code = https(h, lanPort(), null, "/api/ok", null, fp, token, 1200).code;
-            if (code < 200 || code >= 300) continue;
-            if (!h.equals(now)) ui.post(() -> { if (resumed && now.equals(via)) { via = null; load(h); } });
-            return;
-        }
+    /** The page's stream broke (a pulled cable, weak Wi-Fi): look for the same computer the other way while the page stays
+     *  up. If it still answers the way the page came, the page reconnects by itself. Runs on the probe thread. */
+    void lookElsewhere(String id, String now, int g) {
+        Computers.Computer c = atCable();
+        if (c != null && c.id.equals(id)) { if (!now.isEmpty()) go(id, "", g); return; }
+        Computers.Computer me = pcs.get(id);
+        String h = me == null ? null : atWifi(me, g);
+        if (h != null && !h.equals(now)) go(id, h, g);
     }
 
     void startProbe() {
@@ -419,45 +527,64 @@ public class MainActivity extends Activity {
         probe.post(check);
     }
 
-    void stopProbe() { if (probe != null) { probe.removeCallbacks(check); probe.removeCallbacks(usbWatch); } }
+    void stopProbe() { gen++; if (probe != null) { probe.removeCallbacks(check); probe.removeCallbacks(usbWatch); } }
 
-    /** The Mac at the other end of the cable, and nothing else: it has the certificate adb told us, and knows our key. */
-    boolean usbAnswers() { return cable("/api/ok").code == 200; }
-
-    Resp cable(String path) {
-        String fp = prefs.getString("cableFp", null), key = prefs.getString("cableKey", null);
-        if (fp == null || key == null) return new Resp(); // never plugged in yet
-        return https("127.0.0.1", USB_PORT, null, path, null, fp, key, 1200);
+    /** The computer at the other end of the cable: it has a certificate adb told us, and knows the key that came with it.
+     *  Null when there is none. Over the cable it is surely itself, so what it says about itself is kept. Probe thread. */
+    Computers.Computer atCable() {
+        for (String[] k : pcs.cables()) { // each computer has its own key; with no cable in, every try is refused at once
+            String fp = k[0];
+            if (https("127.0.0.1", USB_PORT, null, "/api/ok", null, fp, k[1], 1200).code != 200) continue;
+            if (cableId != null && fp.equals(cableSeen)) { Computers.Computer c = pcs.get(cableId); if (c != null) return c; }
+            try {
+                JSONObject j = new JSONObject(https("127.0.0.1", USB_PORT, null, "/api/hello", null, fp, k[1], 1200).body);
+                String id = j.optString("id");
+                if (id.isEmpty()) break;
+                prefs.edit().putString("known:" + id, fp).apply();
+                Computers.Computer c = pcs.update(id, x -> { x.fp = fp; x.name = j.optString("name", x.name); x.os = j.optString("os", x.os); });
+                cableSeen = fp;
+                cableId = id;
+                return c;
+            } catch (Exception e) { break; }
+        }
+        cableId = null;
+        return null;
     }
 
-    /** Over the cable the Mac is surely itself: note its Wi-Fi certificate, so pairing and Wi-Fi can check it. */
-    void learnFromUsb() {
+    /** The Wi-Fi address this paired computer answers at now, or null. Stops early when the search g is over. Probe thread. */
+    String atWifi(Computers.Computer c, int g) {
+        if (!c.paired()) return null;
+        for (String h : candidates(c)) {
+            if (g != gen) return null;
+            int code = https(h, c.port, null, "/api/ok", null, c.fp, c.token, 1200).code;
+            if (code == 401) { unpair(c.id); return null; }
+            if (code < 200 || code >= 300) continue;
+            if (c.os.isEmpty()) learnOs(c.id, h, c.port, c.fp);
+            return h;
+        }
+        return null;
+    }
+
+    /** Whether it is a Mac or a PC (pairings made by an older MyDock did not keep that). */
+    void learnOs(String id, String host, int port, String fp) {
         try {
-            Resp r = cable("/api/hello");
-            if (r.code != 200) return;
-            JSONObject j = new JSONObject(r.body);
-            String id = j.optString("id"), fp = j.optString("fp");
-            if (id.isEmpty() || fp.length() != 64) return;
-            SharedPreferences.Editor e = prefs.edit().putString("known:" + id, fp);
-            if (id.equals(prefs.getString("macId", null))) e.putString("fp", fp).putString("macName", j.optString("name", "the Mac"));
-            e.apply();
+            JSONObject j = new JSONObject(https(host, port, null, "/api/hello", null, fp, null, 1200).body);
+            pcs.update(id, x -> { x.os = j.optString("os", x.os); x.name = j.optString("name", x.name); });
         } catch (Exception e) { }
     }
 
-    LinkedHashSet<String> candidates() {
+    LinkedHashSet<String> candidates(Computers.Computer c) {
         LinkedHashSet<String> out = new LinkedHashSet<>();
-        String id = prefs.getString("macId", "");
-        for (String[] m : found.values()) if (id.equals(m[1])) out.add(m[0]);
-        String last = prefs.getString("host", null);
-        if (last != null) out.add(last);
-        for (String ip : prefs.getString("ips", "").split(",")) if (!ip.isEmpty()) out.add(ip);
+        for (String[] m : found.values()) if (c.id.equals(m[1])) out.add(m[0]);
+        if (!c.host.isEmpty()) out.add(c.host);
+        for (String ip : c.ips.split(",")) if (!ip.isEmpty()) out.add(ip);
         return out;
     }
 
-    // ---------- finding Macs on the Wi-Fi (Bonjour) ----------
+    // ---------- finding computers on the Wi-Fi (Bonjour) ----------
     NsdManager nsd;
     NsdManager.DiscoveryListener disc;
-    final Map<String, String[]> found = new ConcurrentHashMap<>(); // service name -> {address, mac id, fingerprint, port, name}
+    final Map<String, String[]> found = new ConcurrentHashMap<>(); // service name -> {address, id, fingerprint, port, name, os}
     final ArrayDeque<NsdServiceInfo> toResolve = new ArrayDeque<>();
     boolean resolving = false;
 
@@ -505,7 +632,7 @@ public class MainActivity extends Activity {
                     Map<String, byte[]> t = i.getAttributes();
                     String id = txt(t, "id"), fp = txt(t, "fp");
                     if (addr != null && !id.isEmpty()) {
-                        found.put(i.getServiceName(), new String[] { addr, id, fp, String.valueOf(i.getPort()), i.getServiceName() });
+                        found.put(i.getServiceName(), new String[] { addr, id, fp, String.valueOf(i.getPort()), i.getServiceName(), txt(t, "os") });
                         ui.post(MainActivity.this::updateWaiting);
                     }
                     done();
@@ -519,10 +646,12 @@ public class MainActivity extends Activity {
         return v == null ? "" : new String(v, StandardCharsets.UTF_8);
     }
 
-    /** A Mac found on the Wi-Fi to pair with: the one known from the cable first. */
+    /** A computer found on the Wi-Fi that is still to be paired: the one known from the cable first. */
     String[] foundMac() {
         String[] any = null;
         for (String[] m : found.values()) {
+            Computers.Computer c = pcs.get(m[1]);
+            if (c != null && c.paired()) continue;
             if (prefs.getString("known:" + m[1], null) != null) return m;
             if (any == null) any = m;
         }
@@ -535,8 +664,7 @@ public class MainActivity extends Activity {
         String[] m = foundMac();
         if (m != null) { hello(m[0], parsePort(m[3])); return; }
         EditText e = field("Address, like 192.168.1.20", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        e.setText(prefs.getString("host", ""));
-        ask("Connect over Wi‑Fi", "No Mac has shown up on this Wi‑Fi yet. Type its address: MyDock on the Mac shows it in Customise → Wi‑Fi.",
+        ask("Connect over Wi‑Fi", "No new computer has shown up on this Wi‑Fi yet. Type its address: MyDock on the computer shows it in Customise → Wi‑Fi.",
                 e, "Next", () -> {
                     String h = e.getText().toString().trim();
                     if (h.matches("^[0-9]{1,3}(\\.[0-9]{1,3}){3}$")) hello(h, LAN_PORT);
@@ -547,39 +675,39 @@ public class MainActivity extends Activity {
     static int parsePort(String s) { try { return Integer.parseInt(s); } catch (Exception e) { return LAN_PORT; } }
 
     void hello(String host, int port) {
-        setNote("Looking for the Mac…");
+        setNote("Looking for the computer…");
         probe.post(() -> {
             Resp r = https(host, port, null, "/api/hello", null, null, null, 3000);
-            if (r.code != 200 || r.fp == null) { setNote("No MyDock at " + host + ". Is Wi‑Fi on in Customise on the Mac?"); return; }
+            if (r.code != 200 || r.fp == null) { setNote("No MyDock at " + host + ". Is Wi‑Fi on in Customise on the computer?"); return; }
             try {
                 JSONObject j = new JSONObject(r.body);
-                String id = j.optString("id"), name = j.optString("name", "the Mac");
-                if (!r.fp.equals(j.optString("fp"))) { setNote("Something between this phone and the Mac does not look right. Try again."); return; }
+                String id = j.optString("id"), name = j.optString("name", "the computer");
+                if (!r.fp.equals(j.optString("fp"))) { setNote("Something between this phone and the computer does not look right. Try again."); return; }
                 String known = prefs.getString("known:" + id, null);
-                if (known != null && !known.equals(r.fp)) { setNote("This is not the Mac this phone knows from the cable. Connect the cable once, then try again."); return; }
+                if (known != null && !known.equals(r.fp)) { setNote("This is not the computer this phone knows from the cable. Connect the cable once, then try again."); return; }
                 setNote("");
                 ui.post(() -> askPassword(host, port, id, name, r.fp, known != null));
-            } catch (Exception e) { setNote("The Mac answered with something unexpected."); }
+            } catch (Exception e) { setNote("The computer answered with something unexpected."); }
         });
     }
 
     void askPassword(String host, int port, String id, String name, String fp, boolean checked) {
         EditText e = field("Password", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         String d = String.format(java.util.Locale.ROOT, "%010d", Long.parseLong(fp.substring(0, 8), 16)), code = d.substring(0, 5) + " " + d.substring(5);
-        ask("Pair with " + name, "Mac code  " + code + "\n" + (checked ? "Checked over the cable." : "Check that MyDock on the Mac shows the same code (Customise → Wi‑Fi).")
-                + "\n\nType the Wi‑Fi password you set on the Mac. After 3 wrong tries pairing is locked for 30 minutes.",
+        ask("Pair with " + name, "Code  " + code + "\n" + (checked ? "Checked over the cable." : "Check that MyDock on the computer shows the same code (Customise → Wi‑Fi).")
+                + "\n\nType the Wi‑Fi password you set on the computer. After 3 wrong tries pairing is locked for 30 minutes.",
                 e, "Pair", () -> { String pw = e.getText().toString(); if (!pw.isEmpty()) pair(new String[] { host }, port, id, name, fp, pw, null); });
     }
 
-    /** The link in the Mac's QR code: where the Mac is, its certificate, and a ticket that works once. */
+    /** The link in the computer's QR code: where it is, its certificate, and a ticket that works once. */
     void pairFromQr(Uri u) {
         String id = u.getQueryParameter("id"), name = u.getQueryParameter("n"), hs = u.getQueryParameter("ips"),
                fp = u.getQueryParameter("cert"), t = u.getQueryParameter("t");
         if (id == null || hs == null || t == null || fp == null || !fp.matches("^[0-9a-f]{64}$")) { setNote("That QR code is not a MyDock pairing code."); return; }
         String known = prefs.getString("known:" + id, null);
-        if (known != null && !known.equals(fp)) { setNote("This QR code is not from the Mac this phone knows from the cable."); return; }
+        if (known != null && !known.equals(fp)) { setNote("This QR code is not from the computer this phone knows from the cable."); return; }
         String[] hosts = hs.split(",");
-        pair(hosts, parsePort(u.getQueryParameter("p")), id, name == null ? "the Mac" : name, fp, null, t);
+        pair(hosts, parsePort(u.getQueryParameter("p")), id, name == null ? "the computer" : name, fp, null, t);
     }
 
     @Override
@@ -596,7 +724,7 @@ public class MainActivity extends Activity {
                 JSONObject b = new JSONObject().put("id", prefs.getString("device", "")).put("name", deviceName());
                 body = (ticket != null ? b.put("ticket", ticket) : b.put("password", password)).toString();
             } catch (Exception e) { return; }
-            // the first of the Mac's addresses that answers (a Mac can be on more than one network)
+            // the first of its addresses that answers (a computer can be on more than one network)
             Resp r = new Resp();
             String host = hosts[0];
             for (String h : hosts) {
@@ -613,15 +741,23 @@ public class MainActivity extends Activity {
                 org.json.JSONArray a = j.optJSONArray("ips");
                 for (int i = 0; a != null && i < a.length() && i < 6; i++) { if (ips.length() > 0) ips.append(','); ips.append(a.optString(i)); }
                 JSONObject mac = j.optJSONObject("mac");
-                prefs.edit().putString("token", j.optString("token")).putString("fp", fp).putString("known:" + id, fp)
-                        .putString("macId", id).putString("macName", mac != null ? mac.optString("name", name) : name)
-                        .putInt("port", j.optInt("port", port)).putString("host", at).putString("ips", ips.toString()).apply();
+                prefs.edit().putString("known:" + id, fp).apply();
+                final JSONObject got = j;
+                pcs.update(id, x -> {
+                    x.token = got.optString("token");
+                    x.fp = fp;
+                    x.name = mac != null ? mac.optString("name", name) : name;
+                    x.port = got.optInt("port", port);
+                    x.host = at;
+                    x.ips = ips.toString();
+                });
+                learnOs(id, at, port, fp);
                 setNote("");
-                ui.post(() -> { updateWaiting(); load(at); });
+                ui.post(() -> switchTo(id)); // already on it by cable: it stays there, and has Wi-Fi from now on
             } else if (r.code == 410) {
-                setNote("That QR code ran out or was already used. Show a new one on the Mac.");
+                setNote("That QR code ran out or was already used. Show a new one on the computer.");
             } else if (r.code == 403 && ticket != null) {
-                setNote("That QR code is not from this Mac.");
+                setNote("That QR code is not from this computer.");
             } else if (r.code == 403) {
                 int left = j.optInt("left", 0);
                 setNote(left > 0 ? "Wrong password. " + left + (left == 1 ? " try" : " tries") + " left." : "Wrong password.");
@@ -630,9 +766,9 @@ public class MainActivity extends Activity {
                 int min = j.optInt("minutes", 30);
                 setNote("Too many wrong passwords. Pairing is locked for " + min + (min == 1 ? " minute." : " minutes."));
             } else if (r.code == 409) {
-                setNote("Wi‑Fi is off on the Mac. Turn it on in Customise → Wi‑Fi.");
+                setNote("Wi‑Fi is off on the computer. Turn it on in Customise → Wi‑Fi.");
             } else {
-                setNote("Could not reach the Mac. Try again.");
+                setNote("Could not reach the computer. Try again.");
             }
         });
     }
@@ -644,26 +780,31 @@ public class MainActivity extends Activity {
         return n.length() > 60 ? n.substring(0, 60) : n;
     }
 
-    void unpair(String why) {
-        prefs.edit().remove("token").apply();
+    /** That computer removed this phone: its key is no use any more. The others stay paired. */
+    void unpair(String id) {
+        Computers.Computer c = pcs.get(id);
+        if (c == null || !c.paired()) return;
+        pcs.update(id, x -> x.token = "");
         ui.post(() -> {
-            CookieManager.getInstance().removeAllCookies(null);
-            setNote(why);
-            if (via != null && !via.isEmpty()) showWaiting(); else updateWaiting();
+            boolean here = id.equals(on) && via != null && !via.isEmpty();
+            if (here) showWaiting();
+            setNote(c.title() + " removed this phone. Pair it again to use Wi‑Fi.");
+            updateWaiting();
         });
     }
 
-    void confirmForget() {
-        String mac = prefs.getString("macName", "the Mac");
+    void confirmForget(Computers.Computer c) {
         new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                .setTitle("Forget " + mac + "?")
-                .setMessage("This phone will need the Wi‑Fi password to connect again. The cable keeps working.")
+                .setTitle("Forget " + c.title() + "?")
+                .setMessage("This phone will need its Wi‑Fi password to connect again. The cable keeps working.")
                 .setPositiveButton("Forget", (d, w) -> {
-                    String id = prefs.getString("macId", "");
-                    prefs.edit().remove("token").remove("fp").remove("macId").remove("macName").remove("host").remove("ips").remove("known:" + id).apply();
-                    CookieManager.getInstance().removeAllCookies(null);
                     setNote("");
-                    updateWaiting();
+                    if (c.id.equals(on) && "".equals(via)) { // on its cable: only the Wi-Fi pairing goes
+                        pcs.update(c.id, x -> { x.token = ""; x.host = ""; x.ips = ""; });
+                        return;
+                    }
+                    pcs.remove(c.id);
+                    if (c.id.equals(on)) showWaiting(); else updateWaiting();
                 })
                 .setNegativeButton("Cancel", null)
                 .show();
@@ -692,7 +833,7 @@ public class MainActivity extends Activity {
         e.requestFocus();
     }
 
-    // ---------- HTTPS to the Mac, trusting only its own certificate ----------
+    // ---------- HTTPS to the computer, trusting only its own certificate ----------
     static final class Resp { int code = -1; String body; String fp; }
     final Map<String, SSLSocketFactory> factories = new ConcurrentHashMap<>();
 
@@ -712,7 +853,7 @@ public class MainActivity extends Activity {
                         if (ch == null || ch.length == 0) throw new CertificateException("no certificate");
                         String got = sha256(ch[0].getEncoded());
                         seen[0] = got;
-                        if (pin != null && !pin.equals(got)) throw new CertificateException("not the paired Mac");
+                        if (pin != null && !pin.equals(got)) throw new CertificateException("not the paired computer");
                     }
                     public X509Certificate[] getAcceptedIssuers() { return new X509Certificate[0]; }
                 };
@@ -796,18 +937,18 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         resumed = false;
+        if (sheet != null) sheet.close();
         stopProbe();
         stopDiscovery();
         web.onPause();
         web.pauseTimers();
-        CookieManager.getInstance().flush();
         super.onPause();
     }
 
     @Override
     protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
-        if (via == null) startProbe(); // the Mac opened MyDock again: look for it now
+        if (via == null) startProbe(); // the computer opened MyDock again: look for it now
         else if (!via.isEmpty()) { probe.removeCallbacks(usbWatch); probe.post(usbWatch); } // the cable may be back
     }
 
@@ -848,20 +989,22 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public int version() { return versionCode; }
 
-        /** The page's stream just broke: see if there is another way to the Mac while the page waits for this one. */
+        /** The page's stream just broke: see if there is another way to the computer while the page waits for this one. */
         @JavascriptInterface
-        public void broke() { ui.post(() -> { String now = via; if (now != null) probe.post(() -> lookElsewhere(now)); }); }
+        public void broke() { ui.post(() -> { String now = via, id = on; int g = gen; if (now != null) probe.post(() -> lookElsewhere(id, now, g)); }); }
 
-        /** The page lost the Mac (0) or was refused (401): look for it again, by cable or Wi-Fi. */
+        /** The page lost the computer (0) or was refused (401): look for it again, by cable or Wi-Fi. */
         @JavascriptInterface
         public void lost(int why) {
             ui.post(() -> {
-                if (via == null) return;
+                Computers.Computer c = via == null ? null : pcs.get(on);
+                if (c == null) return;
                 if (why == 401 && !via.isEmpty()) {
-                    String h = via, fp = prefs.getString("fp", null), token = prefs.getString("token", null);
+                    String h = via;
+                    int g = gen;
                     probe.post(() -> {
-                        if (https(h, lanPort(), null, "/api/ok", null, fp, token, 2000).code == 401) unpair("The Mac removed this phone. Pair it again to use Wi‑Fi.");
-                        else ui.post(MainActivity.this::showWaiting);
+                        if (https(h, c.port, null, "/api/ok", null, c.fp, c.token, 2000).code == 401) unpair(c.id);
+                        else ui.post(() -> { if (g == gen) showWaiting(); });
                     });
                     return;
                 }
