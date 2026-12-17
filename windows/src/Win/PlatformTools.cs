@@ -1,26 +1,29 @@
-// MyDock for Windows: the cable link needs Google's USB tool (adb, part of Android's "platform tools"). MyDock uses one
-// that is already on the PC (Android Studio's, or one on PATH); if there is none, the tray menu offers to fetch it from
-// Google, only when the person picks that and agrees to Google's terms. It goes in %LOCALAPPDATA%\MyDock\platform-tools,
-// for MyDock alone (nothing is installed system-wide, PATH is left alone).
+// MyDock for Windows: the cable link needs Google's USB tool (adb, part of Android's "platform tools"). Google's own signed
+// files are inside this exe (adb/adb.zip, put there by the build; adb-version.txt says which) and are unpacked into
+// %LOCALAPPDATA%\MyDock\platform-tools, for MyDock alone: nothing is installed system-wide and PATH is left alone.
+// When Android Studio is on the PC its adb is used instead, so the two share one adb server.
 
+using System.Diagnostics;
 using System.IO.Compression;
 
 namespace MyDock.Win;
 
 public static class PlatformTools
 {
-    const string url = "https://dl.google.com/android/repository/platform-tools-latest-windows.zip";
-    const string terms = "https://developer.android.com/studio/releases/platform-tools";
     public static readonly string Dir = K.P("platform-tools");
-    public static bool Busy { get; private set; }
+    static readonly string own = Path.Combine(Dir, "adb.exe"), stamp = Path.Combine(Dir, "version.txt");
+    static readonly object gate = new();
+    static bool current; // the unpacked copy is the one inside this exe
 
-    /// adb.exe: MyDock's own copy, Android Studio's, or one on PATH
+    /// adb.exe: Android Studio's, MyDock's own copy, or (a build without one) the one on PATH
     public static string? Find()
     {
-        var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        var c = new List<string> { Path.Combine(Dir, "adb.exe"), Path.Combine(local, "Android", "Sdk", "platform-tools", "adb.exe") };
+        var c = new List<string> { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Android", "Sdk", "platform-tools", "adb.exe") };
         foreach (var v in new[] { "ANDROID_HOME", "ANDROID_SDK_ROOT" })
             if (Environment.GetEnvironmentVariable(v) is { Length: > 0 } sdk) c.Add(Path.Combine(sdk, "platform-tools", "adb.exe"));
+        if (c.FirstOrDefault(File.Exists) is string studio) return studio;
+        if (Own() is string mine) return mine;
+        c.Clear();
         foreach (var d in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries))
         {
             try { c.Add(Path.Combine(d.Trim('"'), "adb.exe")); } catch { }
@@ -28,63 +31,53 @@ public static class PlatformTools
         return c.FirstOrDefault(File.Exists);
     }
 
-    /// Asks, then fetches and unpacks Google's platform tools; done() runs on the main loop when adb is in place.
-    public static void Get(Action done)
+    /// MyDock's own copy, unpacked when it is missing or this exe brings another version.
+    static string? Own()
     {
-        if (Busy) return;
-        var a = N.MessageBox(IntPtr.Zero,
-            "The cable link uses Google's USB tool for Android (adb). MyDock can fetch it from Google now (about 7 MB) and keep it in its own folder.\n\n" +
-            "By fetching it you agree to Google's terms for the Android SDK Platform-Tools:\n" + terms + "\n\nFetch it now?",
-            "MyDock", 0x24 /* Yes/No, question */ | 0x10000 /* foreground */);
-        if (a != 6) return;
-        Busy = true;
-        Log.W("adb: fetching Google's platform tools");
-        Main.Background(() =>
+        lock (gate)
         {
-            string? err = null;
-            var tmp = Path.Combine(K.DataDir, "platform-tools.zip");
+            bool here = File.Exists(own);
+            if (here && current) return own;
+            var version = Res.Text("adb/version.txt")?.Trim();
+            using var zip = Res.Open("adb/adb.zip");
+            if (version == null || zip == null) return here ? own : null;
             try
             {
-                using (var http = new HttpClient { Timeout = TimeSpan.FromMinutes(5) })
-                {
-                    http.DefaultRequestHeaders.UserAgent.ParseAdd("MyDock/1");
-                    using var r = http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead).GetAwaiter().GetResult();
-                    r.EnsureSuccessStatusCode();
-                    using var f = File.Create(tmp);
-                    r.Content.CopyToAsync(f).GetAwaiter().GetResult();
-                }
+                if (here && File.Exists(stamp) && File.ReadAllText(stamp).Trim() == version) { current = true; return own; }
                 var stage = Dir + ".new";
                 if (Directory.Exists(stage)) Directory.Delete(stage, true);
                 Directory.CreateDirectory(stage);
-                using (var z = ZipFile.OpenRead(tmp))
-                {
-                    foreach (var e in z.Entries)
-                    {
-                        // only the files adb needs, by name (nothing from the archive chooses where it goes)
-                        var name = e.Name;
-                        if (e.FullName != "platform-tools/" + name) continue;
-                        if (name is not ("adb.exe" or "AdbWinApi.dll" or "AdbWinUsbApi.dll" or "NOTICE.txt" or "source.properties")) continue;
-                        e.ExtractToFile(Path.Combine(stage, name), true);
-                    }
-                }
-                if (!File.Exists(Path.Combine(stage, "adb.exe"))) throw new IOException("adb.exe was not in Google's archive");
-                if (Directory.Exists(Dir)) Directory.Delete(Dir, true);
+                using (var z = new ZipArchive(zip))
+                    foreach (var e in z.Entries) e.ExtractToFile(Path.Combine(stage, Path.GetFileName(e.Name)), true);
+                File.WriteAllText(Path.Combine(stage, "version.txt"), version);
+                Remove();
                 Directory.Move(stage, Dir);
+                current = true;
+                Log.W("adb: unpacked " + version.Split(' ')[0]);
+                return own;
             }
-            catch (Exception e) { err = e.Message; }
-            finally { try { File.Delete(tmp); } catch { } }
-            Main.Post(() =>
+            catch (Exception e)
             {
-                Busy = false;
-                if (err != null)
-                {
-                    Log.W("adb: could not fetch the platform tools: " + err);
-                    N.MessageBox(IntPtr.Zero, "MyDock could not fetch Google's USB tool:\n" + err, "MyDock", 0x30);
-                    return;
-                }
-                Log.W("adb: platform tools in " + Util.Tilde(Dir));
-                done();
-            });
-        });
+                Log.W("adb: could not unpack: " + e.Message);
+                return File.Exists(own) ? own : null; // an older copy still does
+            }
+        }
+    }
+
+    /// Stops MyDock's own adb (its server keeps running, and keeps its files in use) and deletes the copy.
+    public static void Remove()
+    {
+        if (!Directory.Exists(Dir)) return;
+        foreach (var p in Process.GetProcessesByName("adb"))
+        {
+            try { if (string.Equals(p.MainModule?.FileName, own, StringComparison.OrdinalIgnoreCase)) { p.Kill(); p.WaitForExit(5000); } }
+            catch { } // someone else's, or already gone
+            finally { p.Dispose(); }
+        }
+        for (int i = 0; ; i++)
+        {
+            try { Directory.Delete(Dir, true); return; }
+            catch (Exception e) when (i < 10 && e is IOException or UnauthorizedAccessException) { Thread.Sleep(200); }
+        }
     }
 }

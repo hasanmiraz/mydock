@@ -101,13 +101,10 @@ Private.
 
 ## 5. Phone over the cable (Android)
 
-1. Right-click the tray icon. If there is an entry **Get the USB tool (Google's adb)…**, click it. It asks you to agree to
-   Google's terms and downloads about 7 MB.
-2. On the phone, turn on **USB debugging**. On Xiaomi and Redmi phones also turn on **Install via USB** (both are in Developer options).
-3. Plug the phone in and accept **Allow USB debugging** on the phone.
-4. Right-click the tray icon. Its first line says what the cable is doing.
+1. On the phone, turn on **USB debugging**. On Xiaomi and Redmi phones also turn on **Install via USB** (both are in Developer options).
+2. Plug the phone in and accept **Allow USB debugging** on the phone.
+3. Right-click the tray icon. Its first line says what the cable is doing.
 
-- [ ] The USB tool downloads
 - [ ] The first line of the menu shows the phone as connected
 - [ ] The phone app installs or opens by itself
 - [ ] The log (tray menu) has no line saying the phone app did not take the cable's key

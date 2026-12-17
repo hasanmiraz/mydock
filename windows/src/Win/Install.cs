@@ -117,6 +117,7 @@ public static class Install
                 "MyDock", 0x21 /* OK/Cancel, question */) != 1) return false;
         StopRunning();
         SetRunAtSignIn(false);
+        try { PlatformTools.Remove(); } catch { } // a program, not a setting
         try { File.Delete(shortcut); } catch { }
         try { Registry.CurrentUser.DeleteSubKeyTree(uninstallKey, false); } catch { }
         // this exe may be the one being removed: a hidden command deletes it a moment after MyDock has exited

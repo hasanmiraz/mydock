@@ -1,6 +1,14 @@
 MyDock for Windows also includes the work below.
 
 ==============================================================================================================
+adb from Google's Android SDK Platform-Tools (the cable link to Android phones): adb.exe, AdbWinApi.dll and AdbWinUsbApi.dll,
+unchanged, as signed by Google. The version is in platform-tools\source.properties in MyDock's data folder.
+https://developer.android.com/tools/releases/platform-tools
+Copyright (c) The Android Open Source Project and others. Licensed under the Apache License, Version 2.0; parts are under other
+open-source licences. The full licences and notices are in platform-tools\NOTICE.txt in MyDock's data folder.
+Source code: https://android.googlesource.com/platform/packages/modules/adb and, for the two DLLs,
+https://android.googlesource.com/platform/development (host/windows/usb)
+==============================================================================================================
 QRCoder 1.6.0 (the QR codes in Customise), https://github.com/codebude/QRCoder
 MIT License
 Copyright © www.code-bude.net / Raffael Herrmann.  All rights reserved.

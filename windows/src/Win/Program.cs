@@ -198,7 +198,6 @@ public static class Tray
         Add("Customise…", pf.OpenCustomise);
         Add("Open MyDock on the phone", app.Adb.OpenOnPhone, app.Adb.Connected);
         Add("Reinstall the phone app", app.Adb.Reinstall, app.Adb.Devices.Count > 0);
-        if (app.Adb.Exe == null) Add("Get the USB tool (Google’s adb)…", pf.GetAdb, !PlatformTools.Busy);
         Add("-", null);
         Add("Start MyDock when I sign in", () => Install.SetRunAtSignIn(!Install.RunsAtSignIn), true, Install.RunsAtSignIn);
         Add("Show log", () => N.Open(K.P("mydock.log")));

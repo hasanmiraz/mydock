@@ -500,7 +500,7 @@ preview mode with `?preview=1` (Customise posts `{t:"config"}` and `{t:"page"}` 
 |---|---|---|
 | data folder | `~/Library/Application Support/MyDock` | `%LOCALAPPDATA%\MyDock` |
 | app | `/Applications/MyDock.app` | `%LOCALAPPDATA%\Programs\MyDock\MyDock.exe` |
-| in the data folder | `config.json`, `cable` (the cable's key), `wireless.json`, `tls/`, `mydock.log` (cut to 400 KB past 1 MB), `icons/`, `clip/` (`clip.json`, `blobs/`), `pick/`, `weather.json` | the same, and `THIRD-PARTY.txt` (licences: `web/THIRD-PARTY.txt` + `windows/THIRD-PARTY.txt`) |
+| in the data folder | `config.json`, `cable` (the cable's key), `wireless.json`, `tls/`, `mydock.log` (cut to 400 KB past 1 MB), `icons/`, `clip/` (`clip.json`, `blobs/`), `pick/`, `weather.json` | the same, `platform-tools/` (adb) and `THIRD-PARTY.txt` (licences: `web/THIRD-PARTY.txt` + `windows/THIRD-PARTY.txt`) |
 
 ## 14. Host differences
 
@@ -530,7 +530,7 @@ What each host means by the OS‑specific parts of the protocol.
 | media title | Music and Spotify notes | any app on Windows' media sessions (`GlobalSystemMediaTransportControlsSessionManager`) |
 | media keys | media key events (Accessibility) | the media session's own controls; volume via Core Audio |
 | notifications | `usernoted` log + Accessibility | not yet (needs package identity) |
-| adb | Homebrew / SDK / bundled `adb` | SDK (`%LOCALAPPDATA%\Android\Sdk`), `PATH`, or Google's platform‑tools fetched once on request into the data folder |
+| adb | Homebrew / SDK / bundled `adb` | SDK (`%LOCALAPPDATA%\Android\Sdk`, `ANDROID_HOME`), or Google's own files inside the exe, unpacked into `platform-tools/` in the data folder |
 
 ## 15. Open points
 

@@ -70,8 +70,8 @@ Media, set up from Customise. The phone apps are the same; a phone pairs with th
   Start menu entry and starts at sign-in (tray menu to turn that off). No administrator rights; remove it in
   Settings → Apps. On a new Windows 11 with Smart App Control on, unsigned apps are blocked until that is turned off.
 - **Tray icon** (notification area): click for Customise; right-click for the menu.
-- **Cable (Android):** needs Google's USB tool (adb). MyDock uses Android Studio's if it is there; otherwise the tray menu
-  offers to fetch it from Google (you agree to Google's terms). The phone also needs a Windows USB driver: most phones get
+- **Cable (Android):** works by itself: Google's USB tool (adb) is inside MyDock (Android Studio's is used when it is there).
+  The phone needs a Windows USB driver: most phones get
   it from Windows Update; some (Xiaomi/Redmi among them) need the maker's or Google's USB driver. Turn on USB debugging on
   the phone and accept the PC's key.
 - **Wi‑Fi:** as on the Mac. The first time Wi‑Fi is turned on, Windows Firewall asks whether MyDock may accept

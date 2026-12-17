@@ -1,7 +1,7 @@
 // MyDock: the cable link to an Android phone (mac/Sources/Adb.swift). adb's own server tells us when a phone comes and
 // goes (host:track-devices on 127.0.0.1:5037), so nothing is polled. For each phone that comes: the phone's
 // 127.0.0.1:8790 is pointed at MyDock's cable port (adb reverse), the MyDock phone app is installed or updated if needed,
-// given the cable's key, and started. adb itself is Google's platform-tools: found where Android Studio or the person put it, or fetched on request.
+// given the cable's key, and started. adb itself is Google's platform-tools: Android Studio's, or the copy that comes inside MyDock.
 
 using System.Net.Sockets;
 using System.Text;
@@ -26,6 +26,10 @@ public sealed class Adb
     bool started;
 
     public Adb(Func<string?> findExe) { this.findExe = findExe; }
+
+    /// MyDock's own copy of adb is only for the cable: it does not look for phones on the network (Windows Firewall would ask about it)
+    static (int code, string output)? Run(string x, IEnumerable<string> args, double timeoutSec, string? input = null) =>
+        Util.Run(x, args, timeoutSec, input, x.StartsWith(K.DataDir, StringComparison.OrdinalIgnoreCase) ? ("ADB_MDNS", "0") : null);
 
     public string? Exe => findExe();
     public string? Serial => ready.Order(StringComparer.Ordinal).FirstOrDefault();
@@ -103,7 +107,7 @@ public sealed class Adb
         // adb's server is not running (or restarted): start it, then listen again; a little longer each time
         var wait = retry;
         retry = Math.Min(30, retry * 2);
-        if (startServer && Exe is string x) q.Post(() => Util.Run(x, ["start-server"], 20));
+        if (startServer && Exe is string x) q.Post(() => Run(x, ["start-server"], 20));
         Main.After(wait, () => { if (conn == null && g == gen) Track(); });
     }
 
@@ -141,7 +145,7 @@ public sealed class Adb
         q.Post(() =>
         {
             var t0 = DateTime.UtcNow;
-            if (Util.Run(x, ["-s", s, "reverse", $"tcp:{K.Port}", $"tcp:{K.CablePort}"], 10)?.code != 0)
+            if (Run(x, ["-s", s, "reverse", $"tcp:{K.Port}", $"tcp:{K.CablePort}"], 10)?.code != 0)
             {
                 Log.W($"adb: reverse failed on {s}");
                 Main.Post(() => Status = "Could not reach the phone");
@@ -152,7 +156,7 @@ public sealed class Adb
             if (HasApk && (forceInstall || have < apkVersion) && ApkFile() is string apk)
             {
                 Main.Post(() => Status = "Installing MyDock on the phone — confirm on the phone if it asks");
-                var r = Util.Run(x, ["-s", s, "install", "-r", apk], 180);
+                var r = Run(x, ["-s", s, "install", "-r", apk], 180);
                 if (r?.code == 0) { have = apkVersion; note = $" (installed version {apkVersion})"; }
                 else
                 {
@@ -169,7 +173,7 @@ public sealed class Adb
             if (have > 0)
             {
                 bool given = GiveKey(x, s, link);
-                Util.Run(x, ["-s", s, "shell", "am", "start", "-n", K.PhoneActivity], 10);
+                Run(x, ["-s", s, "shell", "am", "start", "-n", K.PhoneActivity], 10);
                 // some phones do not wake an app for this: now that it is open, it can be told
                 for (int i = 0; i < 3 && !given; i++) { Thread.Sleep(700); given = GiveKey(x, s, link); }
                 if (!given)
@@ -197,13 +201,13 @@ public sealed class Adb
     {
         if (link is not var (fp, key)) return false;
         // the flags: an app that was never opened is told too, and at once
-        var r = Util.Run(x, ["-s", s, "shell"], 10, $"am broadcast -f 268435488 -n {K.PhoneKeyReceiver} --es fp {fp} --es key {key} </dev/null\nexit\n");
+        var r = Run(x, ["-s", s, "shell"], 10, $"am broadcast -f 268435488 -n {K.PhoneKeyReceiver} --es fp {fp} --es key {key} </dev/null\nexit\n");
         return r?.output.Contains("result=1") == true;
     }
 
     static int InstalledVersion(string x, string s)
     {
-        var r = Util.Run(x, ["-s", s, "shell", "pm", "list", "packages", "--show-versioncode", K.PhonePackage], 10);
+        var r = Run(x, ["-s", s, "shell", "pm", "list", "packages", "--show-versioncode", K.PhonePackage], 10);
         if (r == null) return 0;
         var m = Regex.Match(r.Value.output, "versionCode:(\\d+)");
         return m.Success && int.TryParse(m.Groups[1].Value, out var n) ? n : 0;
@@ -216,7 +220,7 @@ public sealed class Adb
     }
     public void OpenOnPhone()
     {
-        if (Serial is string s && Exe is string x) q.Post(() => Util.Run(x, ["-s", s, "shell", "am", "start", "-n", K.PhoneActivity], 10));
+        if (Serial is string s && Exe is string x) q.Post(() => Run(x, ["-s", s, "shell", "am", "start", "-n", K.PhoneActivity], 10));
     }
 
     static readonly Regex locRe = new("Location\\[\\w+ (-?\\d+\\.\\d+),(-?\\d+\\.\\d+) .*?et=\\+([0-9dhms]+)"), unitRe = new("(\\d+)(ms|d|h|m|s)");
@@ -225,7 +229,7 @@ public sealed class Adb
     public (double lat, double lon)? Location()
     {
         var s = Main.Invoke(() => Serial).GetAwaiter().GetResult();
-        if (s == null || Exe is not string x || Util.Run(x, ["-s", s, "shell", "dumpsys", "location"], 10) is not var (_, o)) return null;
+        if (s == null || Exe is not string x || Run(x, ["-s", s, "shell", "dumpsys", "location"], 10) is not var (_, o)) return null;
         (double, double, double)? best = null;
         foreach (Match m in locRe.Matches(o))
         {

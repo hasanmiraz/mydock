@@ -80,12 +80,14 @@ public static class Util
 
     /// Runs a program and returns its exit code and output (null if it could not start or ran past the timeout).
     /// input: what the program reads, for what must not show in the list of running programs
-    public static (int code, string output)? Run(string exe, IEnumerable<string> args, double timeoutSec = 15, string? input = null)
+    public static (int code, string output)? Run(string exe, IEnumerable<string> args, double timeoutSec = 15, string? input = null, (string name, string value)? env = null)
     {
         try
         {
             var psi = new ProcessStartInfo(exe) { RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true,
-                UseShellExecute = false, CreateNoWindow = true, StandardInputEncoding = new UTF8Encoding(false) };
+                UseShellExecute = false, CreateNoWindow = true, StandardInputEncoding = new UTF8Encoding(false),
+                WorkingDirectory = Path.GetDirectoryName(exe) }; // not MyDock's own folder: a program that stays would hold on to it
+            if (env is var (name, value)) psi.Environment[name] = value;
             foreach (var a in args) psi.ArgumentList.Add(a);
             using var p = Process.Start(psi);
             if (p == null) return null;

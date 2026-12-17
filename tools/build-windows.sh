@@ -13,6 +13,21 @@ DOTNET="$(command -v dotnet || echo "$HOME/.dotnet/dotnet")"
 "$ROOT/tools/build-apk.sh" || echo "  (the phone app could not be built)"
 [ -f "$ROOT/build/MyDock.apk" ] || echo "  (no phone app built yet: the cable link will not install it)"
 
+# Google's adb, for the cable link: inside the exe as Google signed it, with its licences. Fetched once per version.
+PIN="$ROOT/windows/adb-version.txt"
+if [ ! -f "$ROOT/build/adb.zip" ] || ! cmp -s "$PIN" "$ROOT/build/adb-version.txt"; then
+  read -r ADB SUM < "$PIN"
+  T="$(mktemp -d)"
+  curl -fsSL "https://dl.google.com/android/repository/platform-tools_r$ADB-win.zip" -o "$T/all.zip"
+  echo "$SUM  $T/all.zip" | shasum -a 256 -c - >/dev/null || { echo "Google's adb archive is not the expected one (windows/adb-version.txt)"; exit 1; }
+  unzip -q "$T/all.zip" -d "$T"
+  rm -f "$ROOT/build/adb.zip"; mkdir -p "$ROOT/build"
+  (cd "$T/platform-tools" && zip -q "$ROOT/build/adb.zip" adb.exe AdbWinApi.dll AdbWinUsbApi.dll NOTICE.txt source.properties)
+  cp "$PIN" "$ROOT/build/adb-version.txt"
+  rm -rf "$T"
+  echo "• adb $ADB"
+fi
+
 for RID in arm64 x64; do
   OUT="$ROOT/build/windows/$RID"
   echo "• win-$RID"

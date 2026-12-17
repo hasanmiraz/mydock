@@ -73,8 +73,6 @@ public sealed class WinPlatform : IPlatform
         customise.Show();
     }
 
-    public void GetAdb() => PlatformTools.Get(() => App?.Adb.Start());
-
     public void PhonesChanged() { } // the clipboard is followed by Windows' own messages, phone or no phone
     public void PageOpened() => pickers?.Refresh();
 

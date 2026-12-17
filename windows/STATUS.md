@@ -65,7 +65,7 @@ Everything in `windows/src/Win`, which only runs on Windows:
   kind, and stats / weather kept running by a tile when they are off on the Running apps page.
 - **Shortcuts keys:** apps by id and by name, `open` (paths, `ms-settings:`, URLs, `taskmgr.exe`), `command`
   (`cmd /c`, no window), Chrome profile picker and profiles, VS Code (Claude Code link, recent folders), key icons.
-- **Cable:** finding adb (SDK, PATH), fetching Google's platform-tools on request, `adb reverse`, installing the phone app
+- **Cable:** finding adb (Android Studio's, else the one inside the exe, unpacked at the start), `adb reverse`, installing the phone app
   when its version changes, handing it the cable's key from Windows, the phone's location for weather. Phones need a USB driver on Windows (see README).
 - **Wi‑Fi:** listening on 8791 (Windows Firewall asks once: the user's to accept), the DNS-SD announcement through
   Windows' own mDNS (`DnsServiceRegister`), phones finding and pairing with the PC.

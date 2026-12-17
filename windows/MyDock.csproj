@@ -91,5 +91,8 @@
     <EmbeddedResource Include="THIRD-PARTY.txt" LogicalName="THIRD-PARTY.txt" />
     <EmbeddedResource Include="$(ApkDir)MyDock.apk" LogicalName="apk/MyDock.apk" Condition="Exists('$(ApkDir)MyDock.apk')" />
     <EmbeddedResource Include="$(ApkDir)apk-version.txt" LogicalName="apk/apk-version.txt" Condition="Exists('$(ApkDir)apk-version.txt')" />
+    <!-- Google's adb for the cable link, fetched by the build scripts (adb-version.txt: version and the checksum of Google's archive) -->
+    <EmbeddedResource Include="$(ApkDir)adb.zip" LogicalName="adb/adb.zip" Condition="Exists('$(ApkDir)adb.zip')" />
+    <EmbeddedResource Include="adb-version.txt" LogicalName="adb/version.txt" />
   </ItemGroup>
 </Project>

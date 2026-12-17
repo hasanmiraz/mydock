@@ -69,8 +69,29 @@ function Build-Apk {
     Write-Host "built $apk ($Version, $code, $([int]((Get-Item $apk).Length / 1KB)) KB)"
 }
 
+function Get-Adb {
+    # Google's adb, for the cable link: inside the exe as Google signed it, with its licences. Fetched once per version.
+    $pin = (Get-Content (Join-Path $Root 'windows\adb-version.txt') -Raw).Trim()
+    $zip = Join-Path $Root 'build\adb.zip'; $have = Join-Path $Root 'build\adb-version.txt'
+    if ((Test-Path $zip) -and (Test-Path $have) -and (Get-Content $have -Raw).Trim() -eq $pin) { return }
+    $version, $sum = $pin -split ' '
+    $tmp = Join-Path $Root 'build\adb'
+    if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }
+    New-Item -ItemType Directory -Force $tmp | Out-Null
+    $ProgressPreference = 'SilentlyContinue'
+    Invoke-WebRequest "https://dl.google.com/android/repository/platform-tools_r$version-win.zip" -OutFile "$tmp\all.zip" -UseBasicParsing
+    if ((Get-FileHash "$tmp\all.zip" -Algorithm SHA256).Hash -ne $sum) { throw "Google's adb archive is not the expected one (windows\adb-version.txt)" }
+    Expand-Archive "$tmp\all.zip" $tmp
+    if (Test-Path $zip) { Remove-Item $zip -Force }
+    Compress-Archive -Path ('adb.exe', 'AdbWinApi.dll', 'AdbWinUsbApi.dll', 'NOTICE.txt', 'source.properties' | ForEach-Object { "$tmp\platform-tools\$_" }) -DestinationPath $zip
+    Write-Plain $have "$pin`n"
+    Remove-Item $tmp -Recurse -Force
+    Write-Host "adb $version"
+}
+
 function Build-Exe {
     if (-not $Dotnet) { throw 'give the .NET 9 SDK folder with -Dotnet' }
+    Get-Adb
     $env:DOTNET_ROOT = $Dotnet; $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'; $env:DOTNET_NOLOGO = '1'
     $out = Join-Path $Root 'build\windows\x64'
     if (Test-Path $out) { Remove-Item $out -Recurse -Force }
