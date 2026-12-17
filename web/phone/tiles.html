@@ -54,9 +54,10 @@
   /* the whole tile is the slider, filled up to the level */
   .t-volume .in { align-items: stretch; gap: 3px; padding: 0; }
   .t-volume .bt { width: clamp(38px, 22cqw, 72px); } .t-volume .bt svg { width: clamp(18px, 34cqh, 28px); height: clamp(18px, 34cqh, 28px); } .t-volume .bt.m { background: var(--red); color: #17120c; }
-  .t-volume .sl { position: relative; flex: 1; min-width: 30px; touch-action: none; overflow: hidden; }
+  .t-volume .sl { position: relative; flex: 1; min-width: 30px; overflow: hidden; }
   .t-volume .fi { position: absolute; left: 0; top: 0; bottom: 0; background: var(--s3); }
   .t-volume .kn { position: absolute; top: 0; bottom: 0; width: 6px; margin-left: -6px; background: var(--kl); }
+  .t-volume .gr { position: absolute; top: 0; bottom: 0; width: 68px; margin-left: -37px; touch-action: none; } /* what a finger drags; elsewhere a tap sets the level and a swipe changes page */
   .t-volume .pc { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); pointer-events: none; font-weight: 700; font-size: clamp(12px, 22cqh, 22px); color: var(--hi); font-variant-numeric: tabular-nums; }
   @container (max-width: 150px) { .t-volume .pc { display: none; } }
 
@@ -143,11 +144,11 @@
         set(el.querySelector('.tt span'), t ? [t.artist, t.album].filter(Boolean).join(' — ') : (media && media.out) || '');
         html(el.querySelector('.pp'), t ? (t.playing ? IC.pause : IC.play) : IC.both);
       } },
-    volume: { body: () => '<div class="bt" data-n="6"></div><div class="sl"><i class="fi"></i><i class="kn"></i></div><span class="pc"></span>', on: ['media'], draw(el) {
+    volume: { body: () => '<div class="bt" data-n="6"></div><div class="sl"><i class="fi"></i><i class="kn"></i><i class="gr"></i></div><span class="pc"></span>', on: ['media'], draw(el) {
       const can = !!(media && media.canVol && media.vol != null), m = !!(media && media.muted), b = el.querySelector('.bt');
       html(b, m || vol === 0 ? IC.spk0 : IC.spk); b.classList.toggle('m', m); b.classList.toggle('off', !(media && media.canMute));
       el.querySelector('.sl').classList.toggle('off', !can);
-      el.querySelector('.fi').style.width = el.querySelector('.kn').style.left = vol + '%';
+      el.querySelector('.fi').style.width = el.querySelector('.kn').style.left = el.querySelector('.gr').style.left = vol + '%';
       set(el.querySelector('.pc'), m ? 'Off' : can ? vol + '%' : '–');
     } },
     clipboard: { body: () => '<div class="ls"></div>', on: ['clipboard'], want: 'clip', draw(el) {
@@ -268,15 +269,15 @@
         for (const s of ['cpu', 'gpu']) if (d[s] != null) keep(hist[s], d[s]);
         if (d.rx != null && d.tx != null) { keep(hist.rx, d.rx); keep(hist.tx, d.tx); }
         // under the lock cover nothing shows; on a dimmed screen every third sample will do
-        if (mydock.covered() || (mydock.quiet() && ++quietN % 3)) { late = true; continue; }
+        if (mydock.covered() || ++quietN % (mydock.quiet() ? 3 : mydock.still() ? 2 : 1)) { late = true; continue; }
       }
       drawAll(k);
     }
-    if (late && !mydock.covered() && !mydock.quiet()) { late = false; drawAll('running-apps-stats'); }
+    if (late && !mydock.covered() && !mydock.quiet() && !mydock.still()) { late = false; drawAll('running-apps-stats'); }
   });
 
   // ---------- touch: act on release, so a swipe to the next page does nothing ----------
-  let press = null, sentAt = 0, sendT = 0;
+  let press = null, sentAt = 0, sendT = 0, grab = 0, tap = null;
   function sendVol() {
     clearTimeout(sendT);
     const wait = 80 - (Date.now() - sentAt);
@@ -295,17 +296,25 @@
     sec.addEventListener('pointerdown', (e) => {
       if (e.button > 0 || press || dragging) return;
       const sl = e.target.closest('.sl');
-      if (sl) { sl.setPointerCapture(e.pointerId); dragging = true; slide(sl, e.clientX); return; }
+      if (sl && !e.target.classList.contains('gr')) { tap = { sl, x: e.clientX, y: e.clientY }; return; }
+      if (sl) {
+        sl.setPointerCapture(e.pointerId); dragging = true;
+        const r = sl.getBoundingClientRect();
+        grab = e.clientX - (r.left + r.width * vol / 100); // the level does not jump to the finger
+        return;
+      }
       const b = e.target.closest('.bt, .it');
       if (b) { press = { b, x: e.clientX, y: e.clientY }; b.classList.add('dn'); }
     });
     sec.addEventListener('pointermove', (e) => {
-      if (dragging) { const sl = e.target.closest('.sl'); if (sl) slide(sl, e.clientX); return; }
+      if (dragging) { const sl = e.target.closest('.sl'); if (sl) slide(sl, e.clientX - grab); return; }
+      if (tap && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 12) tap = null;
       if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 12) end();
     }, { passive: true });
     const up = (ok) => () => {
       if (dragging) { dragging = false; holdVol = Date.now() + 700; sentAt = 0; sendVol(); return; }
-      const b = press && press.b; end();
+      const b = press && press.b, t = tap; end(); tap = null;
+      if (t && ok) { mydock.buzz(12); slide(t.sl, t.x); holdVol = Date.now() + 700; return; }
       if (!b || !ok) return;
       mydock.buzz(12);
       const d = b.dataset;

@@ -44,9 +44,12 @@
   #md .vl { position: relative; display: flex; align-items: stretch; gap: 3px; height: var(--sm); border-radius: var(--r); overflow: hidden; }
   #md .vl .b { width: calc(var(--sm) * 1.25); }
   #md .vl .mu.m { color: #17120c; background: var(--red); }
-  #md .sl { position: relative; flex: 1; min-width: 60px; background: var(--s1); border-radius: 4px; overflow: hidden; touch-action: none; cursor: pointer; }
+  #md .sl { position: relative; flex: 1; min-width: 60px; background: var(--s1); border-radius: 4px; overflow: hidden; cursor: pointer; }
   #md .sl .fi { position: absolute; left: 0; top: 0; bottom: 0; background: var(--s3); width: 0; }
   #md .sl .kn { position: absolute; top: 0; bottom: 0; width: 6px; margin-left: -6px; background: var(--lit); left: 0; }
+  /* what a finger drags: wider than the mark it moves. Elsewhere on the bar a tap sets the level and a swipe still changes page */
+  #md .sl .gr { position: absolute; top: 0; bottom: 0; width: 76px; margin-left: -41px; touch-action: none; }
+  #md .sl .kn { transition: width .12s; } #md .sl.dr .kn { width: 10px; }
   #md .sl.off { opacity: .32; pointer-events: none; }
   #md.mt .sl .kn { background: var(--dim); }
   #md .pc { position: absolute; left: calc(var(--sm) * 2.5 + 22px); top: 0; line-height: var(--sm); pointer-events: none; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--hi); }
@@ -74,7 +77,7 @@
     <div class="vl">
       <div class="b mu" role="button" aria-label="Mute" data-a="6"></div>
       <div class="b" role="button" aria-label="Volume down" data-a="5"><svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></div>
-      <div class="sl" role="slider" aria-label="Volume" aria-valuemin="0" aria-valuemax="100"><i class="fi"></i><i class="kn"></i></div>
+      <div class="sl" role="slider" aria-label="Volume" aria-valuemin="0" aria-valuemax="100"><i class="fi"></i><i class="kn"></i><i class="gr"></i></div>
       <div class="b" role="button" aria-label="Volume up" data-a="4"><svg viewBox="0 0 24 24"><path d="M6 12h12M12 6v12"/></svg></div>
       <span class="pc"></span>
     </div>
@@ -87,7 +90,7 @@
   const R = document.getElementById('md');
   const $ = (s) => R.querySelector(s);
   const ART = $('.art'), TI = $('.tt b'), AR = $('.tt span'), OUT = $('.out'), PP = $('.pp'), MU = $('.mu'), SL = $('.sl'),
-        FI = $('.fi'), KN = $('.kn'), PC = $('.pc'), HINT = $('.hint');
+        FI = $('.fi'), KN = $('.kn'), GR = $('.gr'), PC = $('.pc'), HINT = $('.hint');
   const VOLB = R.querySelectorAll('[data-a="4"],[data-a="5"]');
   const IC = {
     play: '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg>',
@@ -125,7 +128,7 @@
   }
   function drawVol() {
     const muted = !!(m && m.muted);
-    FI.style.width = vol + '%'; KN.style.left = vol + '%';
+    FI.style.width = vol + '%'; KN.style.left = GR.style.left = vol + '%';
     PC.textContent = muted ? 'Off' : vol + '%';
     SL.setAttribute('aria-valuenow', vol);
     R.classList.toggle('mt', muted);
@@ -165,7 +168,7 @@
     if (!p) return;
     p.b.classList.remove('dn');
     const a = +p.b.dataset.a;
-    try { navigator.vibrate && navigator.vibrate(10); } catch (e) {}
+    mydock.buzz(12);
     send(a);
     // show the result now; the Mac's answer follows
     if (a === 1 && m && m.track && m.track.title) { m.track.playing = !m.track.playing; render(); }
@@ -174,7 +177,7 @@
   });
 
   // ---------- the volume slider: follows the finger, tells the Mac at most every 80 ms ----------
-  let sentAt = 0, sendT = 0;
+  let sentAt = 0, sendT = 0, grab = 0, tap = null;
   function fromX(x) { const r = SL.getBoundingClientRect(); return Math.max(0, Math.min(100, Math.round((x - r.left) / Math.max(1, r.width) * 100))); }
   function sendVol() {
     clearTimeout(sendT);
@@ -185,14 +188,17 @@
   SL.addEventListener('pointerdown', (ev) => {
     if (ev.button > 0) return;
     ev.stopPropagation();
+    if (dragging) return;
+    if (ev.target !== GR) { tap = { x: ev.clientX, y: ev.clientY }; return; }
     SL.setPointerCapture(ev.pointerId);
     dragging = true; SL.classList.add('dr');
-    vol = fromX(ev.clientX); if (m && vol > 0) m.muted = false; drawVol(); sendVol();
+    const r = SL.getBoundingClientRect();
+    grab = ev.clientX - (r.left + r.width * vol / 100); // the level does not jump to the finger when it is taken hold of
   });
+  function setVol(v) { if (v === vol) return; vol = v; if (m && v > 0) m.muted = false; drawVol(); sendVol(); }
   SL.addEventListener('pointermove', (ev) => {
-    if (!dragging) return;
-    const v = fromX(ev.clientX);
-    if (v !== vol) { vol = v; if (m && v > 0) m.muted = false; drawVol(); sendVol(); }
+    if (dragging) setVol(fromX(ev.clientX - grab));
+    else if (tap && Math.hypot(ev.clientX - tap.x, ev.clientY - tap.y) > 14) tap = null;
   });
   function endDrag() {
     if (!dragging) return;
@@ -200,8 +206,11 @@
     clearTimeout(sendT); sentAt = 0; sendVol();
     holdVolUntil = Date.now() + 700; // the Mac's last echoes may still be on their way
   }
-  SL.addEventListener('pointerup', endDrag);
-  SL.addEventListener('pointercancel', endDrag);
+  SL.addEventListener('pointerup', () => {
+    if (tap) { setVol(fromX(tap.x)); tap = null; holdVolUntil = Date.now() + 700; mydock.buzz(12); }
+    endDrag();
+  });
+  SL.addEventListener('pointercancel', () => { tap = null; endDrag(); });
 
   R.addEventListener('contextmenu', (ev) => ev.preventDefault());
   R.addEventListener('dragstart', (ev) => ev.preventDefault());
