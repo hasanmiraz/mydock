@@ -75,7 +75,7 @@ final class Conn {
                 r.headers[l[..<i].lowercased()] = l[l.index(after: i)...].trimmingCharacters(in: .whitespaces)
             }
             let len = Int(r.headers["content-length"] ?? "0") ?? 0
-            if len > 2_000_000 { close(); return }
+            if len < 0 || len > 2_000_000 { close(); return } // anyone on the network can send this: never trust the number
             let bodyStart = he.upperBound
             guard buf.count - (bodyStart - buf.startIndex) >= len else { return } // the rest of the body is on its way
             r.body = buf.subdata(in: bodyStart..<(bodyStart + len))
@@ -85,7 +85,7 @@ final class Conn {
             r.path = String(parts.first ?? "/").removingPercentEncoding ?? "/"
             if parts.count > 1 {
                 for kv in parts[1].split(separator: "&") {
-                    let p = kv.split(separator: "=", maxSplits: 1)
+                    let p = kv.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
                     let k = String(p[0]).removingPercentEncoding ?? String(p[0])
                     r.query[k] = p.count > 1 ? (String(p[1]).replacingOccurrences(of: "+", with: " ").removingPercentEncoding ?? "") : ""
                 }
