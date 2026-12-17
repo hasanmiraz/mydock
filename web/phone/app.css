@@ -1,7 +1,7 @@
 /* MyDock's look: solid warm-grey blocks on black, no outlines, no gradients. Colour comes from one accent the person chooses
    (app.js sets --acc, --ink and --lit from it): --acc fills, --ink is readable on it, --lit is the accent for text and thin marks on black. */
-:root { --acc: #ff8a3d; --ink: #17120c; --lit: #ff8a3d; --s1: #1c1a18; --s2: #2c2925; --s3: #3b3732; --hi: #f6f1e9; --tx: #d9d4cc; --mut: #9a9288; --dim: #5d574f;
-  --line: #2c2925; --warn: #ffd257; --red: #ff6b5e; --r: 10px; }
+:root { --acc: #f2ede4; --ink: #17120c; --lit: #f2ede4; --s1: #1c1a18; --s2: #2c2925; --s3: #3b3732; --hi: #f6f1e9; --tx: #d9d4cc; --mut: #9a9288; --dim: #5d574f;
+  --line: #2c2925; --warn: #ffd257; --red: #ff6b5e; --r: 16px; }
 html, body { margin: 0; height: 100%; background: #000; color: var(--tx); overflow: hidden; overscroll-behavior: none;
   font: 14px/1.3 system-ui, Roboto, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
 * { -webkit-tap-highlight-color: transparent; }
@@ -24,27 +24,31 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 #marks i { flex: 1; background: var(--s2); }
 #marks i.on { background: var(--lit); }
 
-/* Shortcuts: a key is a block with its picture at the top left and its name under it; a wide one has them side by side */
-#keys { height: 100%; box-sizing: border-box; display: grid; gap: 6px; }
+/* Shortcuts: a key is its app's own icon in the middle of a block, or a symbol in the accent where there is no app.
+   Names are off unless the person wants them (look.names puts .names on <html>) */
+#keys { height: 100%; box-sizing: border-box; display: grid; gap: 8px; }
 .key { position: relative; min-width: 0; min-height: 0; border-radius: var(--r); background: var(--s1); overflow: hidden; container-type: size; touch-action: pan-x; transition: background-color .25s; }
 .key.down { background: var(--s3); transition: none; }
-.k-in { position: absolute; inset: 0; box-sizing: border-box; padding: clamp(6px, 10cqmin, 16px); display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 4px; }
-.k-pic { flex: none; display: grid; place-items: center; width: clamp(24px, 42cqmin, 64px); height: clamp(24px, 42cqmin, 64px); border-radius: 22%; background: var(--k); color: #fff; }
-.k-pic.dk { color: #17120c; }
-.key .k-icon { width: 56%; height: 56%; }
+.k-in { position: absolute; inset: 0; box-sizing: border-box; padding: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(4px, 7cqmin, 12px); transition: transform .2s; }
+.key.down .k-in { transform: scale(.94); }
+.k-pic { flex: none; display: grid; place-items: center; width: clamp(26px, 54cqmin, 112px); height: clamp(26px, 54cqmin, 112px); color: var(--lit); }
+.key .k-icon { width: 78%; height: 78%; stroke-width: 1.6; }
+.key .k-icon.fl { fill: currentColor; }
 .key .k-app { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
-.key.img .k-pic { background: none; } .key.img .k-icon, .key:not(.img) .k-app { display: none; }
-.key .k-label { max-width: 100%; font-size: clamp(11px, 13cqmin, 17px); font-weight: 600; line-height: 1.15; color: var(--hi); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.key.img .k-icon, .key:not(.img) .k-app { display: none; }
+.key .k-label { display: none; max-width: 100%; box-sizing: border-box; padding: 0 4px; font-size: clamp(11px, 11cqmin, 16px); font-weight: 500; line-height: 1.15; color: var(--tx); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.names .key .k-label { display: block; }
+.names .k-pic { width: clamp(24px, 46cqmin, 96px); height: clamp(24px, 46cqmin, 96px); }
 @container (max-height: 66px) or (min-aspect-ratio: 5/2) {
-  .k-in { flex-direction: row; align-items: center; justify-content: flex-start; gap: 10px; padding: 6px 12px; }
-  .key .k-label { font-size: clamp(11px, 20cqmin, 18px); }
+  .k-in { flex-direction: row; gap: 10px; }
+  .k-pic { width: clamp(24px, 62cqmin, 112px); height: clamp(24px, 62cqmin, 112px); }
+  .key .k-label { font-size: clamp(11px, 20cqmin, 17px); }
 }
-@container (max-width: 84px) { .k-in { padding: 6px; } .key .k-label { font-size: 11px; font-weight: 500; } }
-/* its app is open: a tab on the left edge */
-.key .k-on { position: absolute; left: 0; top: 50%; width: 4px; height: 34%; transform: translateY(-50%); border-radius: 0 4px 4px 0; background: var(--lit); opacity: 0; transition: opacity .25s; }
+/* its app is open: a short bar under the icon, like the Dock's dot */
+.key .k-on { position: absolute; left: 50%; bottom: clamp(5px, 7cqh, 12px); width: 18px; height: 3px; margin-left: -9px; border-radius: 2px; background: var(--lit); opacity: 0; transition: opacity .25s; }
 .key.open .k-on { opacity: 1; }
-/* holding it opens a list: a folded corner */
-.key .k-hold { position: absolute; top: 0; right: 0; border: 7px solid; border-color: var(--s3) var(--s3) transparent transparent; }
+/* holding it opens a list: three dots in the corner */
+.key .k-hold { position: absolute; top: 11px; right: 18px; width: 3px; height: 3px; border-radius: 2px; background: var(--dim); box-shadow: 5px 0 0 var(--dim), -5px 0 0 var(--dim); }
 .key.ran::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 3px var(--lit); animation: ran .6s forwards; }
 @keyframes ran { 40% { opacity: 1; } to { opacity: 0; } }
 #keys .empty { grid-column: 1 / -1; align-self: center; text-align: center; color: var(--mut); }

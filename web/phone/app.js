@@ -30,6 +30,7 @@
     preview: PREVIEW,
     buzz: (ms) => buzz(ms),
     icon: (name, cls) => icon(name, cls),
+    anyIcon: (seed) => anyIcon(seed),
     keyHtml: (k, style, cls) => keyHtml(k, style, cls),
     tint: (hex) => tint(hex),
     // the Mac's lock cover is over every page: nothing under it needs drawing
@@ -40,7 +41,7 @@
   };
   // a colour the person chose, and what goes with it: ink = readable on it; lit = the same colour, light enough to read on black
   function tint(hex) {
-    const c = /^#[0-9a-f]{6}$/i.test(hex || '') ? hex : '#ff8a3d', v = [1, 3, 5].map((i) => parseInt(c.substr(i, 2), 16));
+    const c = /^#[0-9a-f]{6}$/i.test(hex || '') ? hex : '#f2ede4', v = [1, 3, 5].map((i) => parseInt(c.substr(i, 2), 16));
     const lum = (x) => { const [r, g, b] = x.map((n) => (n /= 255) <= .04045 ? n / 12.92 : Math.pow((n + .055) / 1.055, 2.4)); return .2126 * r + .7152 * g + .0722 * b; };
     let l = v, n = 0;
     while (lum(l) < .17 && n++ < 20) l = l.map((x) => x + (255 - x) * .1);
@@ -49,6 +50,7 @@
   function look(c) {
     const t = tint(c.look && c.look.accent), st = document.documentElement.style;
     st.setProperty('--acc', t.c); st.setProperty('--ink', t.ink); st.setProperty('--lit', t.lit);
+    document.documentElement.classList.toggle('names', !!(c.look && c.look.names));
   }
   const buzz = (ms) => { if (NATIVE && cfg && cfg.phone && cfg.phone.vibrate) try { NATIVE.vibrate(ms); } catch (e) {} };
 
@@ -178,6 +180,10 @@
     const d = (ICONS && (ICONS[name] || ICONS.square)) || '';
     return '<svg class="' + (cls || '') + '" viewBox="0 0 24 24">' + d.split('|').map((p) => '<path d="' + p + '"/>').join('') + '</svg>';
   }
+  // an app without an icon still gets a picture: one of these, always the same one for the same app
+  const ANY = ['rocket', 'zap', 'compass', 'leaf', 'flame', 'target', 'package', 'puzzle', 'globe', 'flower-2', 'gamepad-2', 'coffee', 'sprout', 'umbrella', 'palette', 'lightbulb'];
+  function anyIcon(seed) { let h = 7; for (const ch of String(seed || '')) h = (h * 31 + ch.codePointAt(0)) >>> 0; return ANY[h % ANY.length]; }
+  const SOLID = new Set(['play', 'pause', 'skip-back', 'skip-forward', 'fast-forward']); // these read better filled
   let keySig = '';
   function renderKeys() {
     const sc = (cfg && cfg.shortcuts) || { columns: 4, keys: [] };
@@ -191,9 +197,10 @@
   }
   function keyHtml(k, style, cls) {
     const a = k.action || {}, t = a.type, hold = t === 'chrome' || t === 'vscode', src = keyImg(k), b = keyBundle(k);
+    const sym = k.icon && k.icon !== 'square' && ICONS && ICONS[k.icon] ? k.icon : anyIcon(k.label || k.id);
     return '<div class="key' + (src ? ' img' : '') + (cls ? ' ' + cls : '') + '" data-id="' + esc(k.id) + '" data-t="' + esc(t) + '"' + (b ? ' data-b="' + esc(b) + '"' : '') +
-      (a.page ? ' data-go="' + esc(a.page) + '"' : '') + (a.media ? ' data-m="' + esc(a.media) + '"' : '') + ' style="--k:' + esc(k.color) + (style ? ';' + style : '') + '"><div class="k-in"><span class="k-pic' + (tint(k.color).ink !== '#ffffff' ? ' dk' : '') + '">' +
-      (src ? '<img class="k-app" alt="" decoding="async" draggable="false" src="' + esc(src) + '">' : '') + icon(k.icon, 'k-icon') + '</span>' +
+      (a.page ? ' data-go="' + esc(a.page) + '"' : '') + (a.media ? ' data-m="' + esc(a.media) + '"' : '') + ' role="button" aria-label="' + esc(k.label) + '"' + (style ? ' style="' + style + '"' : '') + '><div class="k-in"><span class="k-pic">' +
+      (src ? '<img class="k-app" alt="" decoding="async" draggable="false" src="' + esc(src) + '">' : '') + icon(sym, SOLID.has(sym) ? 'k-icon fl' : 'k-icon') + '</span>' +
       (k.label ? '<span class="k-label">' + esc(k.label) + '</span>' : '') + '</div>' + (hold ? '<i class="k-hold"></i>' : '') + (b ? '<i class="k-on"></i>' : '') + '</div>';
   }
   function keyGrid() {
@@ -226,7 +233,7 @@
     if (a.type === 'open' && a.path) return '/appicon?p=' + encodeURIComponent(a.path);
     return '';
   }
-  // a dot under the key while its app is open, like the Dock
+  // a bar under the key while its app is open, like the Dock
   function markOpen() {
     if (!strip) return;
     const d = push['open-apps'] && push['open-apps'].data, open = new Set((d && d.b) || []);

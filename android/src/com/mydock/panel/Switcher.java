@@ -145,7 +145,7 @@ final class Switcher {
         t.addView(n);
         t.addView(text(sub, 12.5f, 0xFF9A9288));
         r.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        if (now) r.addView(text("✓", 18, 0xFFFF8A3D));
+        if (now) r.addView(text("✓", 18, 0xFFF2EDE4));
         r.setContentDescription(name + ", " + sub);
         return r;
     }

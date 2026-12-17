@@ -461,12 +461,13 @@ public sealed class RunningApps
     string IconUrl(string key, uint pid)
     {
         if (iconCache.TryGetValue(key, out var u)) return u;
-        var name = Util.ShortHash(key);
+        var name = Util.ShortHash("app|" + Img.IconPx + "|" + key);
         var path = K.P("icons", name + ".png");
         if (!File.Exists(path))
         {
-            var src = AppIds.IsPath(key) ? key : @"shell:AppsFolder\" + key;
-            var png = Img.ShellIcon(src, 144) ?? (N.ProcessPath(pid) is string p ? Img.ShellIcon(p, 144) : null);
+            // an id the Start menu does not list (a program that only names itself) gets a blank picture there: its program's own icon instead
+            bool listed = AppIds.IsPath(key) || key.Contains('!') || Catalog.ById(key) != null;
+            var png = (listed ? Img.ShellIcon(Catalog.ShellName(key), Img.IconPx) : null) ?? (N.ProcessPath(pid) is string p ? Img.ShellIcon(p, Img.IconPx) : null);
             if (png != null) Util.WriteAtomic(path, png);
         }
         u = File.Exists(path) ? "/icon/" + name + ".png" : "";

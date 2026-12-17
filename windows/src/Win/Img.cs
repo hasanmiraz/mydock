@@ -13,11 +13,16 @@ namespace MyDock.Win;
 public static class Img
 {
     // ---------- icons ----------
+    /// How big an app's icon is kept for the phone: sharp at the size a key shows it. Part of the files' names, so a change makes them anew.
+    public const int IconPx = 256;
     static Guid iidImageFactory = typeof(IShellItemImageFactory).GUID;
 
     /// The icon of an app (shell:AppsFolder\<id>), a program, a file or a folder, as a PNG of px × px.
+    /// Nothing for a program without one (the shell would give a blank window): the phone has its own symbols for those.
     public static byte[]? ShellIcon(string parsingName, int px)
     {
+        if (AppIds.IsPath(parsingName) && parsingName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && File.Exists(parsingName)
+            && ExtractIconEx(parsingName, -1, IntPtr.Zero, IntPtr.Zero, 0) == 0) return null;
         if (N.SHCreateItemFromParsingName(parsingName, IntPtr.Zero, ref iidImageFactory, out var o) != 0 || o is not IShellItemImageFactory f) return null;
         try
         {
@@ -27,6 +32,9 @@ public static class Img
         }
         finally { Marshal.ReleaseComObject(f); }
     }
+
+    [DllImport("shell32", CharSet = CharSet.Unicode)]
+    static extern uint ExtractIconEx(string file, int index, IntPtr large, IntPtr small, uint n);
 
     /// An icon handle drawn at px × px, as PNG.
     public static byte[]? IconPng(IntPtr icon, int px)
@@ -67,6 +75,7 @@ public static class Img
             for (int i = 3; i < data.Length; i += 4) if (data[i] != 0) { anyAlpha = true; break; }
             if (!anyAlpha) for (int i = 3; i < data.Length; i += 4) data[i] = 255;
             if (w > px || h > px) (data, w, h) = Shrink(data, w, h, px);
+            (data, w, h) = Trim(data, w, h);
             return Png(data, w, h, premultiplied: true);
         }
         finally { Marshal.FreeHGlobal(buf); }
@@ -77,6 +86,22 @@ public static class Img
         var o = new byte[d.Length];
         for (int y = 0; y < h; y++) System.Buffer.BlockCopy(d, y * w * 4, o, (h - 1 - y) * w * 4, w * 4);
         return o;
+    }
+
+    /// The empty edge off, so every icon fills its place alike (Windows also centres a small icon in a big empty picture);
+    /// what is left sits in the middle of a square.
+    static (byte[], int, int) Trim(byte[] d, int w, int h)
+    {
+        int x0 = w, y0 = h, x1 = -1, y1 = -1;
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+                if (d[(y * w + x) * 4 + 3] > 12) { x0 = Math.Min(x0, x); x1 = Math.Max(x1, x); y0 = Math.Min(y0, y); y1 = Math.Max(y1, y); }
+        if (x1 < 0) return (d, w, h);
+        int iw = x1 - x0 + 1, ih = y1 - y0 + 1, s = Math.Max(iw, ih), ox = (s - iw) / 2, oy = (s - ih) / 2;
+        if (s == w && s == h && ox == x0 && oy == y0) return (d, w, h);
+        var o = new byte[s * s * 4];
+        for (int y = 0; y < ih; y++) System.Buffer.BlockCopy(d, ((y0 + y) * w + x0) * 4, o, ((oy + y) * s + ox) * 4, iw * 4);
+        return (o, s, s);
     }
 
     /// box filter down to fit px (premultiplied BGRA averages correctly)

@@ -142,10 +142,10 @@ public sealed class WinPlatform : IPlatform
             }
         }
         if (target == null) return null;
-        var f = K.P("icons", "k" + Util.ShortHash(target.ToLowerInvariant()) + ".png");
+        var f = K.P("icons", "k" + Util.ShortHash(Img.IconPx + "|" + target.ToLowerInvariant()) + ".png");
         if (!File.Exists(f))
         {
-            if (Img.ShellIcon(target, 144) is not byte[] png) return null;
+            if (Img.ShellIcon(target, Img.IconPx) is not byte[] png) return null;
             Util.EnsureDir(K.P("icons"));
             Util.WriteAtomic(f, png);
         }
@@ -156,8 +156,9 @@ public sealed class WinPlatform : IPlatform
     static string? AppTarget(string b)
     {
         if (AppIds.IsPath(b)) return File.Exists(b) ? b : null;
-        if (b == AppIds.Chrome) return Catalog.All().FirstOrDefault(x => x.Id.EndsWith(@"\chrome.exe"))?.Id;
-        if (b == AppIds.VSCode) return Catalog.All().FirstOrDefault(x => x.Id.EndsWith(@"\code.exe"))?.Id;
+        // the Start menu knows these two by their path or by the id they give themselves, depending on how they were installed
+        if (b == AppIds.Chrome) return Named(@"\chrome.exe", "Chrome");
+        if (b == AppIds.VSCode) return Named(@"\code.exe", "Microsoft.VisualStudioCode");
         if (Catalog.ById(b) is AppEntry e) return Catalog.ShellName(e.Id);
         if (b.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
         {
@@ -167,6 +168,9 @@ public sealed class WinPlatform : IPlatform
         }
         return b.Contains('!') || b.Contains('_') ? @"shell:AppsFolder\" + b : null;
     }
+
+    static string? Named(string exe, string id) =>
+        Catalog.All().FirstOrDefault(x => x.Id.EndsWith(exe) || x.Id.Equals(id, StringComparison.OrdinalIgnoreCase)) is AppEntry e ? Catalog.ShellName(e.Id) : null;
 
     /// a program Windows finds by name ("taskmgr.exe", "notepad")
     static string? Exe(string name)

@@ -306,7 +306,7 @@ public class MainActivity extends Activity {
         b.setTextSize(15);
         b.setTextColor(main ? 0xFF17120C : 0xFFD9D4CC);
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(main ? 0xFFFF8A3D : 0xFF2C2925);
+        bg.setColor(main ? 0xFFF2EDE4 : 0xFF2C2925);
         bg.setCornerRadius(dp(10));
         b.setBackground(bg);
         b.setPadding(dp(22), 0, dp(22), 0);

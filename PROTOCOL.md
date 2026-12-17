@@ -122,7 +122,7 @@ Everything below needs auth (§3), else `401 not allowed`:
 - `p` = a path or URL (under 2000 characters). A URL (`^[a-zA-Z][a-zA-Z0-9+.-]*://`) gives the icon of the app that opens
   it. A folder gives the file manager's icon (Finder / Explorer). A file gives its own icon. `~` is expanded.
 
-The icon is drawn once at 144 px and kept as `icons/k<hash>.png`.
+The icon is drawn once at 256 px and kept as `icons/k<hash>.png`.
 
 ## 5. The event stream (`/api/live`)
 
@@ -320,7 +320,7 @@ so what is stored and sent always has this shape (keys sorted when sent):
             {"id":"shortcuts","title":"Shortcuts","enabled":true},{"id":"apps","title":"Running apps","enabled":true},
             {"id":"clipboard","title":"Clipboard","enabled":true},{"id":"media","title":"Media","enabled":true}],
   "homePage": "apps",
-  "look": {"accent": "#ff8a3d"},
+  "look": {"accent": "#f2ede4", "names": false},
   "shortcuts": {"columns": 4, "keys": [
      {"id":"claude","label":"Claude","icon":"asterisk","color":"#c9643f","symbol":true,
       "action":{"type":"app","app":"Claude","bundle":"com.anthropic.claudefordesktop"}}]},
@@ -353,7 +353,9 @@ so what is stored and sent always has this shape (keys sorted when sent):
   `h` 1–6 (1), `id` as above. A `key` tile has the fields and rules of a Shortcuts key. The others have `color`
   only when a valid one was given (without it the phone page uses the accent); `stat` has `stat` ∈ `cpu gpu mem net` (`cpu`);
   `note` has `text` (cut to 500) and `size`, only when `small` or `large`.
-- `look.accent`: the accent of the phone's pages and of the Customise window, by the same colour rule (else `#ff8a3d`).
+- `look.accent`: the accent of the phone's pages and of the Customise window, by the same colour rule (else `#f2ede4`).
+  `look.names` (false): keys show their names under their icons. A key shows its app's own icon, or its symbol in the
+  accent; its `color` is kept but not drawn.
 - `apps.pins`: strings, at most 50. `stats`, `weather`, `clock`: default true. `meters`: those of `cpu gpu mem net` that were
   given, in that order; all when not given (an empty list stays empty).
 - `clipboard.keep`: 5–100 (default 20). `screenshots`: default true. `kinds`: as `meters`, of `text image files`. `size`:

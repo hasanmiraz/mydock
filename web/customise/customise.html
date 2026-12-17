@@ -6,7 +6,7 @@
 <title>Customise MyDock</title>
 <style>
   /* --acc, --ink and --lit follow the accent the person chooses (accent() below), as on the phone */
-  :root { --acc: #ff8a3d; --ink: #17120c; --lit: #ff8a3d; --bg: #141311; --s1: #1f1d1a; --s2: #2c2925; --s3: #3b3732; --line: #2c2925; --hi: #f6f1e9; --tx: #d9d4cc; --mut: #9a9288; --red: #ff7b6e; --warn: #ffd257; }
+  :root { --acc: #f2ede4; --ink: #17120c; --lit: #f2ede4; --bg: #141311; --s1: #1f1d1a; --s2: #2c2925; --s3: #3b3732; --line: #2c2925; --hi: #f6f1e9; --tx: #d9d4cc; --mut: #9a9288; --red: #ff7b6e; --warn: #ffd257; }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--tx); font: 13px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
   /* the sections along the top, the phone at the left, what is being changed at the right: fits any window from 900 px up */
@@ -70,18 +70,17 @@
 
   /* shortcuts editor: the same blocks as on the phone */
   .kgrid { display: grid; gap: 5px; padding: 10px; background: #000; border-radius: 8px; }
-  .kk { position: relative; aspect-ratio: 1.6; border-radius: 7px; display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 3px; padding: 8px 9px;
-    background: var(--s1); font-size: 11.5px; font-weight: 600; color: var(--hi); overflow: hidden; cursor: default; }
-  .kk .pic { width: 26px; height: 26px; flex: none; display: grid; place-items: center; border-radius: 6px; background: var(--k); color: #fff; }
-  .kk .pic.dk { color: #17120c; } .kk .pic.im { background: none; }
-  .kk svg { width: 16px; height: 16px; }
-  .kk .ki { width: 26px; height: 26px; object-fit: contain; pointer-events: none; }
+  .kk { position: relative; aspect-ratio: 1.25; min-height: 66px; border-radius: 9px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; padding: 8px 6px;
+    background: var(--s1); font-size: 11px; font-weight: 500; color: var(--mut); overflow: hidden; cursor: default; }
+  .kk .pic { width: 30px; height: 30px; flex: none; display: grid; place-items: center; color: var(--lit); }
+  .kk svg { width: 24px; height: 24px; stroke-width: 1.7; }
+  .kk .ki { width: 30px; height: 30px; object-fit: contain; pointer-events: none; }
   .kk > span { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.2; }
   .kk.sel { outline: 2px solid var(--lit); outline-offset: 1px; }
   .kgrid.own { grid-auto-flow: row dense; }
   .kgrid.own .kk { aspect-ratio: auto; min-width: 0; min-height: 0; padding: 6px 8px; }
-  .kk.wd .pic { background: none; color: var(--kl, var(--lit)); width: 18px; height: 18px; } .kk.wd { background: var(--s2); }
-  .kk.sp { background: none; box-shadow: inset 0 0 0 1px var(--s2); color: var(--mut); } .kk.sp .pic { background: none; color: var(--mut); }
+  .kk.wd .pic { color: var(--kl, var(--lit)); width: 22px; height: 22px; } .kk.wd { background: var(--s2); }
+  .kk.sp { background: none; box-shadow: inset 0 0 0 1px var(--s2); color: var(--mut); } .kk.sp .pic { color: var(--mut); }
   .kk .rz { position: absolute; right: 0; bottom: 0; width: 22px; height: 22px; cursor: nwse-resize; display: none; touch-action: none; background: linear-gradient(135deg, transparent 50%, var(--acc) 50%); }
   .kk.sel .rz { display: block; }
   .chips { display: flex; flex-wrap: wrap; gap: 5px; padding: 10px; }
@@ -90,7 +89,7 @@
   .step { display: flex; align-items: center; gap: 6px; } .step b { min-width: 14px; text-align: center; font-weight: 600; color: var(--hi); }
   .step .btn, .ud .btn { padding: 4px 9px; } .ud { display: flex; gap: 4px; } .btn:disabled { opacity: .35; }
   .pins .btns { display: flex; gap: 4px; }
-  .kk.add { background: var(--s2); color: var(--mut); } .kk.add .pic { background: none; color: var(--hi); }
+  .kk.add { background: var(--s2); }
   .kk.drag { opacity: .35; }
   .kk.over { box-shadow: inset 5px 0 0 var(--lit); }
   .edit { margin-top: 14px; }
@@ -241,8 +240,10 @@
 
   <section data-sec="look" hidden>
     <h2>Look</h2>
-    <p class="sub">One accent colour runs through every page on the phone, and this window. Keys keep their own colours; a live tile follows the accent unless you give it one.</p>
+    <p class="sub">One accent colour runs through every page on the phone, and this window. Keys show their app’s own icon; symbols and live tiles take the accent.</p>
     <div class="card acc" id="accents" role="group" aria-label="Accent colour"></div>
+    <h3>Keys</h3>
+    <div class="card"><div class="row"><label for="lNames">Show names<small>The name under each key’s icon</small></label><div class="sw"><input type="checkbox" id="lNames"><span></span></div></div></div>
   </section>
 
   <section data-sec="phone" hidden>
@@ -362,7 +363,9 @@
     if (!box.firstChild) box.innerHTML = ACCENTS.map(([n, c]) => '<button data-c="' + c + '" style="--c:' + c + ';--ci:' + tint(c).ink + '">' + n + '</button>').join('') + '<label>Your own<input type="color" id="accOwn" aria-label="Your own accent colour"></label>';
     for (const b of box.children) { const on = b.dataset.c ? b.dataset.c === a : mine; b.classList.toggle('on', on); if (b.dataset.c) b.setAttribute('aria-pressed', on); }
     const l = box.lastChild; l.style.setProperty('--c', mine ? a : '#3b3732'); l.style.setProperty('--ci', mine ? tint(a).ink : '#f6f1e9'); $('accOwn').value = a;
+    $('lNames').checked = !!draft.look.names;
   }
+  $('lNames').addEventListener('change', () => { draft.look.names = $('lNames').checked; changed(); });
   $('accents').addEventListener('click', (e) => { const b = e.target.closest('[data-c]'); if (b) { draft.look.accent = b.dataset.c; renderLook(); changed(); } });
   $('accents').addEventListener('input', (e) => { if (e.target.id === 'accOwn') { draft.look.accent = e.target.value; renderLook(); changed(); } });
 
@@ -450,7 +453,9 @@
   function appName(bundle) { const a = apps && apps.find((x) => x.bundle === bundle); return a ? a.name : bundle; }
 
   function tileName(t) { return t.type === 'stat' ? STATS[t.stat] : t.type === 'note' ? (t.text || 'Note') : TILES[t.type][0]; }
-  const pic = (k, name, wd) => '<i class="pic' + (!wd && tint(k.color).ink !== '#ffffff' ? ' dk' : '') + '">' + icon(name) + '</i>';
+  const pic = (name) => '<i class="pic">' + icon(name) + '</i>';
+  // a symbol for an app that may have no icon of its own
+  const ANY = ['rocket', 'zap', 'compass', 'leaf', 'flame', 'target', 'package', 'puzzle', 'globe', 'flower-2', 'gamepad-2', 'coffee', 'sprout', 'umbrella', 'palette', 'lightbulb'];
   let cell = [1, 1]; // one cell's size in the editor, for the resize corner
   function renderKeys() {
     if (sec !== 'grid') return;
@@ -469,9 +474,9 @@
     }
     g.innerHTML = ks.map((k, i) => {
       const wd = p && k.type !== 'key', src = wd ? '' : keyImg(k);
-      return '<div class="kk' + (k.id === sel ? ' sel' : '') + (wd ? k.type === 'space' ? ' sp' : ' wd' : '') + '" draggable="true" data-i="' + i + '" style="' + (wd && !k.color ? '' : '--k:' + esc(k.color) + ';--kl:' + tint(k.color).lit) +
+      return '<div class="kk' + (k.id === sel ? ' sel' : '') + (wd ? k.type === 'space' ? ' sp' : ' wd' : '') + '" draggable="true" data-i="' + i + '" style="' + (wd && k.color ? '--kl:' + tint(k.color).lit : '') +
         (p ? ';grid-column:span ' + Math.min(cols, k.w) + ';grid-row:span ' + k.h : '') + '">' +
-        (src ? '<i class="pic im"><img class="ki" alt="" draggable="false" src="' + esc(src) + '"></i>' : pic(k, wd ? TILES[k.type][1] : k.icon, wd)) + '<span>' + esc(wd ? tileName(k) : k.label || ' ') + '</span>' + (p ? '<i class="rz"></i>' : '') + '</div>';
+        (src ? '<i class="pic"><img class="ki" alt="" draggable="false" src="' + esc(src) + '"></i>' : pic(wd ? TILES[k.type][1] : k.icon)) + '<span>' + esc(wd ? tileName(k) : k.label || ' ') + '</span>' + (p ? '<i class="rz"></i>' : '') + '</div>';
     }).join('') + (!p && ks.length < 48 ? '<div class="kk add" data-add="1"><i class="pic">' + icon('plus') + '</i>' + '<span>Add key</span></div>' : '');
     renderEdit();
   }
@@ -508,7 +513,7 @@
     if (!k) return;
     const p = own(), wd = p && k.type !== 'key', a = k.action || {}, t = wd ? '' : a.type, show = (id, on) => { $(id).hidden = !on; };
     show('rSize', p); show('rStat', wd && k.type === 'stat'); show('rNote', wd && k.type === 'note'); show('rNoteZ', wd && k.type === 'note');
-    show('rLabel', !wd); show('rDoes', !wd); show('rColor', k.type !== 'space');
+    show('rLabel', !wd); show('rDoes', !wd); show('rColor', wd && k.type !== 'space');
     if (p) {
       $('szW').textContent = Math.min(k.w, p.columns); $('szH').textContent = k.h;
       for (const b of $('rSize').querySelectorAll('[data-st]')) { const [d, o] = b.dataset.st; b.disabled = o === '-' ? k[d] <= 1 : k[d] >= (d === 'w' ? p.columns : 6); }
@@ -526,7 +531,7 @@
     $('rPic').hidden = wd || sym;
     $('kPic').value = k.symbol ? 'symbol' : 'app';
     $('rSym').hidden = wd || (!sym && !k.symbol);
-    $('kColors').innerHTML = (wd ? '<button class="btn' + (k.color ? '' : ' on') + '" data-c="">Accent</button>' : '') + COLORS.map((c) => '<i data-c="' + c + '" style="background:' + c + '"' + (c === k.color ? ' class="on"' : '') + '></i>').join('') +
+    if (wd) $('kColors').innerHTML = '<button class="btn' + (k.color ? '' : ' on') + '" data-c="">Accent</button>' + COLORS.map((c) => '<i data-c="' + c + '" style="background:' + c + '"' + (c === k.color ? ' class="on"' : '') + '></i>').join('') +
       '<input type="color" id="kColor" value="' + esc(k.color || draft.look.accent) + '">';
     if (!wd) renderIcons();
   }
@@ -686,13 +691,14 @@
     const k = cur(), a = apps.find((x) => x.bundle === d.dataset.bundle);
     k.action = { type: 'app', app: a.file, bundle: a.bundle };
     if (!k.label || k.label === 'New key') k.label = a.name;
+    if (k.icon === 'star') k.icon = ANY[Math.floor(Math.random() * ANY.length)];
     renderKeys(); changed();
   });
   $('kPath').addEventListener('input', () => { cur().action.path = $('kPath').value; changed(); });
   $('kPick').addEventListener('click', async () => { const p = await call('chooseFile'); if (p) { cur().action.path = p; $('kPath').value = p; changed(); } });
   $('kCmd').addEventListener('input', () => { cur().action.command = $('kCmd').value; changed(); });
   $('kColors').addEventListener('click', (e) => { const i = e.target.closest('[data-c]'); if (!i) return; if (i.dataset.c) cur().color = i.dataset.c; else delete cur().color; renderKeys(); changed(); });
-  $('kColors').addEventListener('input', (e) => { if (e.target.id === 'kColor') { cur().color = e.target.value; const g = $('kgrid').querySelector('.sel'); if (g) { g.style.setProperty('--k', e.target.value); g.style.setProperty('--kl', tint(e.target.value).lit); } changed(); } });
+  $('kColors').addEventListener('input', (e) => { if (e.target.id === 'kColor') { cur().color = e.target.value; const g = $('kgrid').querySelector('.sel'); if (g) g.style.setProperty('--kl', tint(e.target.value).lit); changed(); } });
   $('kColors').addEventListener('change', (e) => { if (e.target.id === 'kColor') renderKeys(); });
   $('kIconQ').addEventListener('input', renderIcons);
   $('kPic').addEventListener('change', () => { const k = cur(); if ($('kPic').value === 'symbol') k.symbol = true; else delete k.symbol; renderKeys(); changed(); });
@@ -700,7 +706,7 @@
   $('kgrid').addEventListener('error', (e) => { // no icon for this one: its symbol
     if (e.target.tagName !== 'IMG') return;
     const k = list()[+e.target.closest('.kk').dataset.i];
-    if (k) e.target.parentElement.outerHTML = pic(k, k.icon);
+    if (k) e.target.parentElement.outerHTML = pic(k.icon);
   }, true);
   $('kIcons').addEventListener('click', (e) => { const d = e.target.closest('[data-icon]'); if (!d) return; cur().icon = d.dataset.icon; renderKeys(); changed(); });
   $('kDel').addEventListener('click', () => {

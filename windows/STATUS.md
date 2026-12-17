@@ -30,7 +30,7 @@ announcement, made-up test password), both normally and **trimmed like the Windo
   "go to page" key and a "mute" key tapped.
 - Customise bridge ops through a test route: `host`, `status`, `getConfig`, `saveConfig`, `defaults`, `setPassword`,
   `wireless`, `qr` (PNG data URL), `qrDone`.
-- Accent: saved and read back; a bad or missing one becomes `#ff8a3d`; a widget tile without a colour (or with a bad one) is
+- Accent: saved and read back; a bad or missing one becomes `#f2ede4`; a widget tile without a colour (or with a bad one) is
   stored without one and follows the accent on the page.
 - Customise in a browser with a stand-in for the window's bridge: PC wording, the
   Accessibility and notifications rows gone, an accent picked and saved.

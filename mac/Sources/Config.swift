@@ -156,8 +156,9 @@ final class Config {
         out["clipboard"] = ["keep": num(cb["keep"], 5, 100, 20), "screenshots": (cb["screenshots"] as? Bool) ?? true,
                             "kinds": some(cb["kinds"], ["text", "image", "files"]), "size": one(cb["size"], ["small", "medium", "large"], "medium")]
 
-        // the look: one accent colour, for the phone's pages and the Customise window
-        out["look"] = ["accent": cleanColor((d["look"] as? [String: Any])?["accent"]) ?? "#ff8a3d"]
+        // the look: one accent colour, for the phone's pages and the Customise window, and whether keys show their names
+        let lk = (d["look"] as? [String: Any]) ?? [:]
+        out["look"] = ["accent": cleanColor(lk["accent"]) ?? "#f2ede4", "names": (lk["names"] as? Bool) ?? false]
 
         // media
         let md = (d["media"] as? [String: Any]) ?? [:]

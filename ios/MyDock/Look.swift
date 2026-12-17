@@ -2,7 +2,7 @@
 import UIKit
 
 enum Look {
-    static let accent = rgb(0xFF8A3D)       // main buttons, the code, the scanner's frame
+    static let accent = rgb(0xF2EDE4)       // main buttons, the code, the scanner's frame
     static let ink = rgb(0x17120C)          // text on the accent
     static let button = rgb(0x2C2925)       // other buttons, rows and fields
     static let high = rgb(0xF6F1E9)         // headings

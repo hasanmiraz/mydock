@@ -270,8 +270,8 @@ final class RunningApps {
     /// The app's icon as a file the phone loads once and keeps (not inside every list).
     private func iconURL(_ key: String, _ app: NSRunningApplication) -> String {
         if let u = iconCache[key], !u.isEmpty { return u }
-        let name = shortHash(key), path = iconDir + "/" + name + ".png"
-        if !fm.fileExists(atPath: path), let img = app.icon, let png = pngOf(img, px: 144) {
+        let name = shortHash("256|" + key), path = iconDir + "/" + name + ".png"
+        if !fm.fileExists(atPath: path), let img = app.icon, let png = pngOf(img, px: 256) {
             fm.createFile(atPath: path, contents: png, attributes: [.posixPermissions: 0o600])
         }
         let u = fm.fileExists(atPath: path) ? "/icon/" + name + ".png" : ""

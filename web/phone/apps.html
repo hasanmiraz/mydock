@@ -1,8 +1,8 @@
 <style>
   /* Running apps. Colours come from app.css (:root) */
-  #ra { --btn: 42px; --fs: 14px; --gap: 6px; height: 100%; display: flex; flex-direction: column; color: var(--tx); font: var(--fs)/1.25 system-ui, Roboto, "Segoe UI", sans-serif;
+  #ra { --btn: 42px; --fs: 14px; --gap: 8px; height: 100%; display: flex; flex-direction: column; color: var(--tx); font: var(--fs)/1.25 system-ui, Roboto, "Segoe UI", sans-serif;
         -webkit-font-smoothing: antialiased; touch-action: pan-x pan-y; }
-  @media (min-width: 1500px) { #ra { --btn: 48px; --fs: 16px; --gap: 8px; } }
+  @media (min-width: 1500px) { #ra { --btn: 48px; --fs: 16px; --gap: 10px; } }
   #ra * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   #ra img { -webkit-user-drag: none; user-drag: none; pointer-events: none; }
   #ra svg { width: 20px; height: 20px; flex: none; display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -57,38 +57,37 @@
   @media (min-width: 560px) { #ra .cols { --cc: 3; } }
   @media (min-width: 2000px) { #ra .cols { --cc: 4; } }
 
-  /* one app: its icon at the left, its state and window count at the right. The app in front has the accent's tab on its left edge */
-  #ra .cd { position: relative; min-height: 78px; padding: 0 12px 0 16px; border-radius: var(--r); background: var(--s1); overflow: hidden;
+  /* one app: its icon in the middle, its state at the left and its window count at the right. The app in front is lighter, with a short bar under its icon */
+  #ra .cd { position: relative; min-height: 84px; padding: 0 12px; border-radius: var(--r); background: var(--s1); overflow: hidden;
             display: flex; flex-direction: column; justify-content: center; transition: background-color .25s, opacity .25s; }
-  #ra .cd::before { content: ""; position: absolute; left: 0; top: 39px; width: 5px; height: 40px; margin-top: -20px; border-radius: 0 5px 5px 0; background: var(--lit); opacity: 0; transition: opacity .25s; }
+  #ra .cd::before { content: ""; position: absolute; left: 50%; top: 75px; width: 18px; height: 3px; margin-left: -9px; border-radius: 2px; background: var(--lit); opacity: 0; transition: opacity .25s; }
   #ra .cd.act { background: var(--s2); }
   #ra .cd.act::before { opacity: 1; }
   #ra .cd.hold { background: var(--s3); }
   #ra .cd.dy { opacity: .38; }
   #ra .cd.ex { padding-bottom: 8px; }
-  #ra .tp { display: flex; align-items: center; gap: 12px; height: 78px; flex: none; }
+  #ra .tp { position: relative; display: flex; align-items: center; justify-content: center; height: 84px; flex: none; }
   #ra .iw { position: relative; flex: none; }
-  #ra .ic { width: 52px; height: 52px; border-radius: 12px; display: grid; place-items: center; background: var(--s3); color: var(--hi); font-weight: 700; font-size: 1.4em; overflow: hidden; }
-  #ra .ic img { width: 100%; height: 100%; display: none; }
-  #ra .ic.has { background: none; }
+  #ra .ic { width: 54px; height: 54px; display: grid; place-items: center; color: var(--lit); }
+  #ra .ic span svg { width: 42px; height: 42px; stroke-width: 1.6; }
+  #ra .ic img { width: 100%; height: 100%; object-fit: contain; display: none; }
   #ra .ic.has img { display: block; }
   #ra .ic.has span { display: none; }
   #ra .cd.hid .ic { opacity: .4; }
   #ra .in { position: absolute; right: -6px; bottom: -3px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 5px; display: grid; place-items: center;
             background: var(--hi); color: #17120c; font-size: 11px; font-weight: 700; }
   #ra .in:empty { display: none; }
-  #ra .st { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
-  #ra .dt { display: flex; gap: 6px; flex: none; }
+  #ra .st { display: contents; }
+  #ra .dt { position: absolute; left: 4px; top: 0; height: 100%; display: flex; align-items: center; gap: 6px; }
   #ra .dt i { width: 9px; height: 9px; display: none; border-radius: 2px; }
   #ra .dt .dh { height: 2px; background: var(--mut); } /* hidden: a dash */
   #ra .dt .df { box-shadow: inset 0 0 0 2px var(--mut); }  /* full screen: a frame */
   #ra .cd.hid .dh, #ra .cd.full .df { display: block; }
   /* window count: tap to see this app's windows */
-  #ra .wc { height: 78px; margin: 0 -12px 0 0; padding: 0 12px 0 14px; display: flex; align-items: center; }
+  #ra .wc { position: absolute; right: 0; top: 0; height: 100%; min-width: 56px; margin: 0 -12px 0 0; padding: 0 12px 0 8px; justify-content: flex-end; display: flex; align-items: center; }
   #ra .wc[hidden], #ra .cd.one .wc { display: none; }
-  #ra .wc span { min-width: 46px; height: 36px; padding: 0 8px 0 11px; border-radius: 8px; display: flex; align-items: center; justify-content: space-between; gap: 5px; background: var(--s2);
-                 color: var(--hi); font-weight: 600; font-variant-numeric: tabular-nums; transition: background-color .2s; }
-  #ra .cd.act .wc span { background: var(--s3); }
+  #ra .wc span { height: 30px; padding: 0 4px 0 8px; border-radius: 9px; display: flex; align-items: center; gap: 3px;
+                 color: var(--mut); font-weight: 600; font-variant-numeric: tabular-nums; transition: background-color .2s; }
   #ra .wc svg { width: 14px; height: 14px; color: var(--mut); transition: transform .25s; }
   #ra .cd.ex .wc span { background: var(--acc); color: var(--ink); }
   #ra .cd.ex .wc svg { transform: rotate(180deg); color: inherit; }
@@ -99,7 +98,7 @@
   #ra .cd.cf .qa { display: none; }
   #ra .b { position: relative; display: grid; place-items: center; color: var(--bc, var(--hi)); }
   #ra .bt .b { flex: 1 1 0; min-width: 0; }
-  #ra .b::before { content: ""; position: absolute; left: 50%; top: 50%; width: 44px; height: 52px; max-width: calc(100% - 5px); transform: translate(-50%, -50%); border-radius: 8px; background: var(--bb, var(--s3)); }
+  #ra .b::before { content: ""; position: absolute; left: 50%; top: 50%; width: 44px; height: 52px; max-width: calc(100% - 5px); transform: translate(-50%, -50%); border-radius: 12px; background: var(--bb, var(--s3)); }
   #ra .b svg { position: relative; }
   #ra .b:active::before { opacity: .6; }
   #ra .b[data-a=focus], #ra .cd.pin .b[data-a=pin] { --bb: var(--acc); --bc: var(--ink); }
@@ -108,10 +107,10 @@
   #ra .b[data-a=qyes], #ra .b[data-a=wyes] { --bb: var(--red); --bc: #17120c; }
 
   /* its windows, one per row */
-  #ra .ps { display: none; flex-direction: column; gap: 4px; margin-left: -4px; }
+  #ra .ps { display: none; flex-direction: column; gap: 4px; margin: 0 -4px; }
   #ra .cd.ex .ps { display: flex; }
   #ra .cd.ex .ps:empty { display: none; }
-  #ra .pl { position: relative; overflow: hidden; display: flex; align-items: center; gap: 7px; width: 100%; height: 40px; min-width: 0; padding: 0 12px; border-radius: 7px; background: var(--s2); color: var(--tx);
+  #ra .pl { position: relative; overflow: hidden; display: flex; align-items: center; gap: 7px; width: 100%; height: 40px; min-width: 0; padding: 0 12px; border-radius: 10px; background: var(--s2); color: var(--tx);
             font-size: .95em; touch-action: pan-x pan-y; transition: background-color .2s, color .2s, opacity .2s; }
   #ra .cd.act .pl { background: var(--s3); }
   #ra .pl .t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; position: relative; z-index: 1; }
@@ -146,7 +145,7 @@
     #ra .hd { flex-wrap: wrap; row-gap: 14px; padding: 2px 4px 14px; }
     #ra .wx .wt small { display: block; }
     #ra .rs { order: 4; flex: 1 1 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 12px 18px; }
-    #ra .cd { padding: 0 10px 0 13px; }
+    #ra .cd { padding: 0 10px; } #ra .wc { margin-right: -10px; }
   }
   @media (prefers-reduced-motion: reduce) { #ra *, #ra *::after { transition: none !important; animation: none !important; } }
 </style>
@@ -340,8 +339,7 @@
     e.open = isOpen(a.pid);
     // no names on screen: the icon carries who it is, the name stays for screen readers
     const name = String(a.name || '?') + (a.instance ? ' #' + a.instance : '');
-    if (e.name !== name) { e.name = name; e.iw.title = name; e.iw.setAttribute('aria-label', name); }
-    setText(e.lt, name.trim().charAt(0).toUpperCase());
+    if (e.name !== name) { e.name = name; e.iw.title = name; e.iw.setAttribute('aria-label', name); e.lt.innerHTML = mydock.icon(mydock.anyIcon(a.name)); } // a symbol, for an app without an icon
     setText(e.inst, a.instance ? String(a.instance) : '');
     const nw = Array.isArray(a.windows) ? a.windows.length : 0;
     e.wc.hidden = !nw;

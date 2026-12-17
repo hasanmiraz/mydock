@@ -35,7 +35,7 @@
         "id": "web",
         "label": "Browser",
         "color": "#1d8fb8",
-        "icon": "compass",
+        "icon": "globe",
         "action": {
           "type": "chrome"
         }
@@ -44,7 +44,7 @@
         "id": "code",
         "label": "VS Code",
         "color": "#3a78d8",
-        "icon": "puzzle",
+        "icon": "code-xml",
         "action": {
           "type": "vscode"
         }
@@ -53,7 +53,7 @@
         "id": "shell",
         "label": "Terminal",
         "color": "#3d4a5c",
-        "icon": "chevron-right",
+        "icon": "square-terminal",
         "action": {
           "type": "app",
           "app": "Terminal",
@@ -84,7 +84,7 @@
         "id": "whatsapp",
         "label": "WhatsApp",
         "color": "#2bb673",
-        "icon": "phone",
+        "icon": "message-circle",
         "action": {
           "type": "app",
           "app": "WhatsApp",
@@ -135,7 +135,7 @@
         "id": "prefs",
         "label": "Settings",
         "color": "#7f8ea3",
-        "icon": "sliders-horizontal",
+        "icon": "settings",
         "action": {
           "type": "open",
           "path": "ms-settings:"

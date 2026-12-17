@@ -250,9 +250,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         }
         guard let t = target else { return nil }
-        let f = supportDir + "/icons/k" + shortHash(t.path) + ".png"
+        let f = supportDir + "/icons/k" + shortHash("256|" + t.path) + ".png"
         if !fm.fileExists(atPath: f) {
-            guard let png = pngOf(ws.icon(forFile: t.path), px: 144) else { return nil }
+            guard let png = pngOf(ws.icon(forFile: t.path), px: 256) else { return nil }
             writeFileAtomic(f, png)
         }
         return f

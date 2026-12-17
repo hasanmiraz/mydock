@@ -237,7 +237,9 @@ public sealed class Config
 
         o["shortcuts"] = new JsonObject { ["columns"] = Num(sc["columns"], 1, 8, 4), ["keys"] = keys };
 
-        o["look"] = new JsonObject { ["accent"] = CleanColor(J.Obj(d["look"])?["accent"]) ?? "#ff8a3d" };
+        // the look: one accent colour, and whether keys show their names
+        var lk = J.Obj(d["look"]) ?? new JsonObject();
+        o["look"] = new JsonObject { ["accent"] = CleanColor(lk["accent"]) ?? "#f2ede4", ["names"] = J.B(lk["names"]) ?? false };
 
         // running apps
         var ap = J.Obj(d["apps"]) ?? new JsonObject();
