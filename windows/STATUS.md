@@ -14,10 +14,13 @@ lock events; Running apps and its stats run only while that page is on the phone
 
 ## Tested
 
-On the Mac, with the same core code (`windows/dev`, a console build; scratch data folder, ports 18790/18791, no network
+On the Mac, with the same core code (`windows/dev`, a console build; scratch data folder, ports 18790 to 18792, no network
 announcement, made-up test password), both normally and **trimmed like the Windows exe**:
 
-- `/api/hello` (`os: windows`), Host check (421), auth (401 without the cookie, cookie set by `/`), phone page assembly
+- The window's and the cable's keys: each opens only its own port, nothing but `/api/hello` without one (401/404), plain HTTP
+  on the cable port refused; the cable's key stays the same over a restart, the window's is new; the key was handed to a real
+  phone with this code.
+- `/api/hello` (`os: windows`), Host check (421), phone page assembly
   (no placeholders left, "PC" in it, UI hash equal to an independent FNV-1a computation), `/api/live` snapshot.
 - Settings rules (`Config.Clean`, with custom pages, page options and the accent colour): 3,072 settings files (72
   hand-written awkward ones, 3,000 random) through the Mac's own rules and these gave the same settings in all but 5.
@@ -47,7 +50,7 @@ Everything in `windows/src/Win`, which only runs on Windows:
   start at sign-in, update over a running copy, `--uninstall`.
 - **Tray:** icon (and after Explorer restarts), left click opens Customise, menu items, single instance (opening again
   shows Customise).
-- **Customise window:** WebView2 loads, `window.mydockHost` bridge, links open in the browser, DPI and minimum size, title
+- **Customise window:** Windows Hello or the password box before it opens (and in front), WebView2 loads with the window's key, `window.mydockHost` bridge, links open in the browser, DPI and minimum size, title
   bar in the window's own warm black (Windows 11; dark grey on 10), app list from the Start menu with icons, "Choose…" file picker, live Wi‑Fi updates, QR code.
 - **Running apps:** window list and grouping (Store apps inside ApplicationFrameHost, Electron apps with their own ids),
   icons, virtual desktops (`here`), focus / minimise / maximise / close / end, pins, stats (CPU, memory, page file,
@@ -63,7 +66,7 @@ Everything in `windows/src/Win`, which only runs on Windows:
 - **Shortcuts keys:** apps by id and by name, `open` (paths, `ms-settings:`, URLs, `taskmgr.exe`), `command`
   (`cmd /c`, no window), Chrome profile picker and profiles, VS Code (Claude Code link, recent folders), key icons.
 - **Cable:** finding adb (SDK, PATH), fetching Google's platform-tools on request, `adb reverse`, installing the phone app
-  when its version changes, the phone's location for weather. Phones need a USB driver on Windows (see README).
+  when its version changes, handing it the cable's key from Windows, the phone's location for weather. Phones need a USB driver on Windows (see README).
 - **Wi‑Fi:** listening on 8791 (Windows Firewall asks once: the user's to accept), the DNS-SD announcement through
   Windows' own mDNS (`DnsServiceRegister`), phones finding and pairing with the PC.
 

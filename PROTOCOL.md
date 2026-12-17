@@ -16,11 +16,12 @@ Contents: [Ports](#1-ports-and-transports) · [HTTP](#2-http-server) · [Auth](#
 
 | Port | Bound to | What | Who uses it |
 |---|---|---|---|
-| 8790 | `127.0.0.1` only | plain HTTP/1.1 | the phone over the cable (`adb reverse tcp:8790 tcp:8790`), the Customise window |
+| 8790 | `127.0.0.1` only | plain HTTP/1.1 | the Customise window |
+| 8792 | `127.0.0.1` only | HTTP/1.1 inside TLS, the same certificate as 8791 | the phone over the cable: `adb reverse tcp:8790 tcp:8792`, so the phone opens `https://127.0.0.1:8790` |
 | 8791 | all interfaces | HTTP/1.1 inside TLS (1.2 or newer) with MyDock's own certificate | phones over Wi‑Fi; only while Wi‑Fi is on **and** a pairing password is set |
 
-Both ports feed the same request handler. Each connection knows whether it came over Wi‑Fi (`lan`), which changes the
-auth rules (§3) and a few routes (§4).
+All ports feed the same request handler. Each connection knows which way it came (window, cable, Wi‑Fi), which decides its
+key (§3) and a few routes (§4).
 
 DNS‑SD / Bonjour advert while 8791 listens: service type `_mydock._tcp`, instance name = the computer's name, port 8791,
 TXT `id=<hostId>`, `fp=<sha256 hex of the certificate>`, `v=1`, `os=mac|windows` (the iPhone app uses it
@@ -28,7 +29,7 @@ to label each computer in its list, and older hosts leave it out). No peer‑to�
 
 ## 2. HTTP server
 
-A small hand‑written HTTP/1.1 server (no framework), same rules on both ports:
+A small hand‑written HTTP/1.1 server (no framework), same rules on every port:
 
 - **Request head** ends at `\r\n\r\n`; more than 16 384 bytes without it closes the connection. First line `METHOD TARGET ...`.
   Header names are lower‑cased; a repeated header keeps the last value.
@@ -43,26 +44,31 @@ A small hand‑written HTTP/1.1 server (no framework), same rules on both ports:
   headers, `Connection: keep-alive`.
 - Helpers: `ok` = `200 application/json {"ok":true}`; `fail(code, msg)` = `text/plain; charset=utf-8` with the message;
   `json(obj, status)` = `application/json` with the object, keys sorted.
-- **Host check (port 8790 only):** the `Host` header must be exactly `127.0.0.1:8790` or `localhost:8790`
+- **Host check (window and cable):** the `Host` header must be exactly `127.0.0.1:8790` or `localhost:8790`
   (case‑insensitive), else `421 wrong host`. This stops DNS rebinding. Wi‑Fi requests are not checked (they are proved by the
   device key instead).
 
 ## 3. Auth
 
-**Cable / local (port 8790):** a random 24‑byte token (base64url, no padding; kept in `token` in the data folder, made once).
-`GET /` sets it as a cookie:
+Every way in has its own key. A request carries it as the header `X-MyDock-Device: <key>` (the first load) or as the
+`mydock` cookie; `GET /` with a good key sets that cookie, so the page's own requests carry it. Without a good key no page is
+served and no cookie is set. Keys are compared in constant time. SameSite=Strict keeps other web pages from using the
+cookie, HttpOnly from reading it.
+
+**The Customise window (port 8790):** a random 32‑byte key, new each time MyDock starts and only in its memory. The window
+sends it with its first load of `/customise`. No other program on the computer gets a page or a key from this port.
 
 ```
-Set-Cookie: mydock=<token>; Path=/; SameSite=Strict; HttpOnly; Max-Age=315360000
+Set-Cookie: mydock=<key>; Path=/; SameSite=Strict; HttpOnly
 ```
 
-Every protected route needs `Cookie: mydock=<token>`. Other web pages on the computer cannot send it (SameSite=Strict) or
-read it (HttpOnly), and the host check stops rebinding.
+**Cable (port 8792):** 32 random bytes as 64 hex digits, made once and kept in `cable` in the data folder (readable by the
+user only), so an open page carries on when MyDock restarts. The phone app gets it, with the certificate's fingerprint,
+through adb (§10). TLS and the key are needed because any app on the phone can open `127.0.0.1:8790` there.
 
-**Wi‑Fi (port 8791):** a paired phone's own key (from `/api/join`), sent either as the header `X-MyDock-Device: <key>` (the
-phone app's first load) or as the `mydock` cookie. The host keeps only `sha256hex(key)` per device; a key of fewer than 20
+**Wi‑Fi (port 8791):** a paired phone's own key (from `/api/join`). The host keeps only `sha256hex(key)` per device; a key of fewer than 20
 or more than 100 characters is never looked up. A good key also tags the connection with the device id (for "online" in
-Customise and for cutting a removed phone off). `GET /` over Wi‑Fi turns the key into the cookie:
+Customise and for cutting a removed phone off). Over the cable and Wi‑Fi the cookie is:
 
 ```
 Set-Cookie: mydock=<key>; Path=/; Secure; SameSite=Strict; HttpOnly; Max-Age=315360000
@@ -72,15 +78,15 @@ The phone's `seen` time is written to disk at most once an hour.
 
 ## 4. Routes
 
-Open routes (no auth):
+Routes that come before the general check:
 
 | Route | Method | Answer |
 |---|---|---|
-| `/` , `/index.html` | any | The assembled phone page (§12), `text/html; charset=utf-8`, with the `Set-Cookie` above. Over Wi‑Fi without a valid key: `401 pair this phone with MyDock first`. |
-| `/customise` | any | Cable port only: `web/customise/customise.html` with the local cookie. Over Wi‑Fi: `404 not here`. |
+| `/` , `/index.html` | any | The assembled phone page (§12), `text/html; charset=utf-8`, with the `Set-Cookie` above. Without a good key: `401` (`not allowed`; over Wi‑Fi `pair this phone with MyDock first`). |
+| `/customise` | any | The window's port only: `web/customise/customise.html` with its cookie; `401` without the window's key. Any other way: `404 not here`. |
 | `/favicon.ico` | any | `204`, empty. |
-| `/api/hello` | any | JSON (below). Also makes the Wi‑Fi certificate if there is none yet, so the phone can learn `fp` over the cable before it ever uses Wi‑Fi. |
-| `/api/join` | POST | Pairing (§9). |
+| `/api/hello` | any | No key needed. JSON (below). Also makes the Wi‑Fi certificate if there is none yet, so the phone can learn `fp` over the cable before it ever uses Wi‑Fi. |
+| `/api/join` | POST | Wi‑Fi only, no key needed: pairing (§9). Any other way: `404 not here`. |
 
 `/api/hello`:
 
@@ -415,21 +421,32 @@ seconds since 1970 (floating point).
 
 - The host follows adb's own device list (`host:track-devices` on `127.0.0.1:5037`: hex length + `serial\tstate` lines),
   restarting adb's server with growing waits (1 s doubling to 30 s) when it is not there. Nothing polls.
-- For each phone that becomes `device`: `adb -s <serial> reverse tcp:8790 tcp:8790`; read the installed version
+- For each phone that becomes `device`: `adb -s <serial> reverse tcp:8790 tcp:8792`; read the installed version
   (`pm list packages --show-versioncode com.mydock.panel` → `versionCode:N`); if the bundled APK's version
-  (`apk-version.txt`) is newer, or Reinstall was asked, `adb install -r MyDock.apk` (180 s); then
-  `am start -n com.mydock.panel/.MainActivity`.
+  (`apk-version.txt`) is newer, or Reinstall was asked, `adb install -r MyDock.apk` (180 s); then give it
+  the cable's key (below) and `am start -n com.mydock.panel/.MainActivity`.
+- **The key:** `am broadcast -f 268435488 -n com.mydock.panel/.CableKey --es fp <certificate fingerprint> --es key <key>`,
+  written to the input of `adb shell` so that it never shows in a list of running programs. The receiver asks its caller for
+  `android.permission.DUMP`, which adb's shell has and other apps do not get. It answers `result=1` when it has kept them; if
+  not, the host tries up to three more times after starting the app. Both are 64 lower‑case hex digits.
+- The phone app uses the cable only when `https://127.0.0.1:8790/api/ok` shows that certificate and takes the key, so nothing
+  else on the phone can pass for the computer.
 - Status strings (shown in Customise and the menu): `Looking for the phone`, `adb is missing`, `Phone not connected`,
   `Allow USB debugging on the phone`, `Phone: <state>`, `Setting up the phone`, `Could not reach the phone`,
   `Installing MyDock on the phone — confirm on the phone if it asks`, `Phone connected`,
   `Phone connected — MyDock app not installed`,
+  `The MyDock app on the phone is too old: Reinstall the phone app`,
   `Install refused by the phone: turn on “Install via USB” in Developer options, then Reinstall`,
   `The phone app could not be installed (<code>)`.
 
 ## 11. Customise bridge
 
-The Customise window shows `http://127.0.0.1:8790/customise` (so its preview iframe, `/?preview=1`, shares the local
-cookie). Only the main frame of that page can use the bridge; no web page can change settings over HTTP. Only
+Before the window opens, the person shows that the computer is theirs: Touch ID, Apple Watch or the Mac's password; on Windows
+Windows Hello, or else the Windows password. An account without a password opens it directly. It is asked each time the window
+is opened, not when an open one is brought to the front.
+
+The Customise window shows `http://127.0.0.1:8790/customise`, loaded with its own key (§3), so its preview iframe,
+`/?preview=1`, shares its cookie. Only the main frame of that page can use the bridge; no web page can change settings over HTTP. Only
 `127.0.0.1:8790` may load in the window; links the person clicks open in the default browser.
 
 The page calls `call(op, data)` and expects a Promise:
@@ -473,7 +490,8 @@ Parts, in this order: `index.html`, `app.css`, `app.js`, `apps.html`, `clip.html
 
 The hash is taken before step 3, so Mac and PC serve the same `ui` for the same files.
 
-The page reads `window.MyDockNative` (phone apps: `version()`, `setBrightness(v)`, `vibrate(ms)`, `lost(why)`) and runs in
+The page reads `window.MyDockNative` (phone apps: `version()`, `setBrightness(v)`, `vibrate(ms)`, `lost(why)`; Android also `broke()`: the stream
+just broke, look for another way while the page stays up) and runs in
 preview mode with `?preview=1` (Customise posts `{t:"config"}` and `{t:"page"}` to it).
 
 ## 13. Files on the computer
@@ -482,7 +500,7 @@ preview mode with `?preview=1` (Customise posts `{t:"config"}` and `{t:"page"}` 
 |---|---|---|
 | data folder | `~/Library/Application Support/MyDock` | `%LOCALAPPDATA%\MyDock` |
 | app | `/Applications/MyDock.app` | `%LOCALAPPDATA%\Programs\MyDock\MyDock.exe` |
-| in the data folder | `config.json`, `token`, `wireless.json`, `tls/`, `mydock.log` (cut to 400 KB past 1 MB), `icons/`, `clip/` (`clip.json`, `blobs/`), `pick/`, `weather.json` | the same, and `THIRD-PARTY.txt` (licences: `web/THIRD-PARTY.txt` + `windows/THIRD-PARTY.txt`) |
+| in the data folder | `config.json`, `cable` (the cable's key), `wireless.json`, `tls/`, `mydock.log` (cut to 400 KB past 1 MB), `icons/`, `clip/` (`clip.json`, `blobs/`), `pick/`, `weather.json` | the same, and `THIRD-PARTY.txt` (licences: `web/THIRD-PARTY.txt` + `windows/THIRD-PARTY.txt`) |
 
 ## 14. Host differences
 

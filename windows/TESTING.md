@@ -30,13 +30,14 @@ running, the phone prefers the Mac, and you could end up pairing with the wrong 
 
 1. Double-click `MyDock.exe`.
 2. Windows warns that the app is unknown, because it isn't signed. Click **More info → Run anyway**.
-3. MyDock installs itself and opens the **Customise** window. It doesn't ask for administrator rights.
+3. MyDock installs itself, then Windows asks for your face, finger, PIN or password, and the **Customise** window opens.
+   It doesn't ask for administrator rights.
 
 > If Windows blocks it with no "Run anyway" option, **Smart App Control** is on. It blocks all unsigned apps. It can be
 > turned off in Windows Security → App & browser control, but that lowers the protection of the whole PC, and some Windows
 > versions can't turn it back on without a reset. On a PC you care about, use a different PC or a VM instead.
 
-- [ ] The Customise window opens by itself
+- [ ] Windows asks who you are, in front of the other windows, and the Customise window opens after that
 - [ ] It shows its settings, **not** just "Open this from MyDock on your computer."
 - [ ] An orange MyDock icon is near the clock (it may be behind the **^** arrow)
 - [ ] MyDock is in the Start menu
@@ -50,7 +51,9 @@ running, the phone prefers the Mac, and you could end up pairing with the wrong 
 - [ ] The text says "PC", not "Mac"
 - [ ] The phone preview on the left shows the pages
 - [ ] **Look:** pick another colour, then **Save**. The window and the preview change colour
-- [ ] Close and reopen Customise: the colour is still there
+- [ ] Close and reopen Customise: it asks again, and the colour is still there
+- [ ] Cancel the question: Customise stays closed
+- [ ] On a PC without Windows Hello: a box asks for the Windows password; a wrong one is refused, the right one opens it
 - [ ] **Pages → New page → At a glance → Add**, then Save. The new page appears in the preview
 - [ ] **Shortcuts:** click a key, change its name and colour, Save
 - [ ] When you choose an app for a key, the list shows your PC's apps with their icons
@@ -107,6 +110,7 @@ Private.
 - [ ] The USB tool downloads
 - [ ] The first line of the menu shows the phone as connected
 - [ ] The phone app installs or opens by itself
+- [ ] The log (tray menu) has no line saying the phone app did not take the cable's key
 - [ ] The phone shows the PC's pages with Wi‑Fi turned off on the phone
 - [ ] Turn the phone's Wi‑Fi back on and unplug the cable: it carries on over Wi‑Fi
 - [ ] Plug it back in: it goes back to the cable

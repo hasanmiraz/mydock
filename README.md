@@ -2,7 +2,8 @@
 
 Your Android phone (USB or Wi‑Fi) or iPhone (Wi‑Fi) as a panel for your Mac or Windows PC: **Shortcuts**, **Running apps**,
 **Clipboard** and **Media**, plus up to 12 pages of your own. Everything is set up on the computer, in **Customise** (Mac: the
-menu bar icon; Windows: the tray icon), including the accent colour.
+menu bar icon; Windows: the tray icon), including the accent colour. Opening Customise asks for Touch ID or the Mac's password
+(Windows: Windows Hello or the Windows password).
 
 | | State |
 |---|---|
@@ -10,6 +11,12 @@ menu bar icon; Windows: the tray icon), including the accent colour.
 | Android app | works with the Mac over USB and Wi‑Fi; pairing by QR code not tried on a real phone yet |
 | iPhone app | works in the Simulator, not tried on a real iPhone yet |
 | Windows app | builds, not tried on a real PC yet: see `windows/TESTING.md` |
+
+## Cable
+
+Android only: turn on USB debugging on the phone and plug it in. MyDock installs its phone app and opens it. The cable is
+encrypted too, and only MyDock's own phone app gets in: the Mac hands it a key through USB debugging, so other apps on the
+phone can neither open the panel nor pass for the Mac.
 
 ## Wi‑Fi
 
@@ -92,7 +99,7 @@ computer talk is in `PROTOCOL.md`.
 
 | Folder | What |
 |---|---|
-| `mac/Sources` | The Mac app (Swift): web server on 127.0.0.1:8790, USB link (adb), Running apps, Clipboard, notifications, Customise window |
+| `mac/Sources` | The Mac app (Swift): web server, encrypted USB link (adb), Running apps, Clipboard, notifications, Customise window |
 | `windows` | The Windows app (C#, .NET 9): the same server, pairing and pages; Win32 tray, WebView2 Customise. `windows/dev` is a console build of the shared core for tests on the Mac |
 | `web/phone` | The phone's page, shared by the Mac and Windows apps, which put it together into one document |
 | `web/customise` | The Customise window, shared by the Mac and Windows apps |
@@ -103,7 +110,7 @@ computer talk is in `PROTOCOL.md`.
 
 ## Files on the Mac
 
-`~/Library/Application Support/MyDock`: `config.json` (settings), `wireless.json` (password hash, paired phones), `tls/`, `mydock.log`, clipboard history, icons.
+`~/Library/Application Support/MyDock`: `config.json` (settings), `cable` (the cable's key), `wireless.json` (password hash, paired phones), `tls/`, `mydock.log`, clipboard history, icons.
 
 ## Licences of included work
 
