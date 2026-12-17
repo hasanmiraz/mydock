@@ -133,7 +133,7 @@ public static class N
     [DllImport("user32", CharSet = CharSet.Unicode, SetLastError = true)] public static extern ushort RegisterClassEx(ref WNDCLASSEX c);
     [DllImport("user32", CharSet = CharSet.Unicode, SetLastError = true)]
     public static extern IntPtr CreateWindowEx(uint ex, string cls, string? title, uint style, int x, int y, int w, int h, IntPtr parent, IntPtr menu, IntPtr inst, IntPtr param);
-    [DllImport("user32")] public static extern IntPtr DefWindowProc(IntPtr h, uint m, IntPtr w, IntPtr l);
+    [DllImport("user32", CharSet = CharSet.Unicode)] public static extern IntPtr DefWindowProc(IntPtr h, uint m, IntPtr w, IntPtr l);
     [DllImport("user32")] public static extern int GetMessage(out MSG m, IntPtr h, uint min, uint max);
     [DllImport("user32")] public static extern bool TranslateMessage(ref MSG m);
     [DllImport("user32")] public static extern IntPtr DispatchMessage(ref MSG m);
