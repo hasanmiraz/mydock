@@ -203,7 +203,7 @@
     if (!cd) return;
     cd.classList.add('dn');
     press = { cd, x: ev.clientX, y: ev.clientY, held: false,
-      t: setTimeout(() => { if (!press || press.cd !== cd) return; press.held = true; cd.classList.remove('dn'); tools = cd; cd.classList.add('tl'); try { navigator.vibrate && navigator.vibrate(12); } catch (e) {} }, HOLD_MS) };
+      t: setTimeout(() => { if (!press || press.cd !== cd) return; press.held = true; cd.classList.remove('dn'); tools = cd; cd.classList.add('tl'); mydock.buzz(20); }, HOLD_MS) };
   });
   R.addEventListener('pointermove', (ev) => {
     if (!press || press.held) return;
@@ -227,6 +227,7 @@
     p.cd.classList.remove('dn');
     if (p.held) return;
     const id = +p.cd.dataset.id;
+    mydock.buzz(12);
     send(id * 10 + 1);
     flash(p.cd, 'Pasted');
   });

@@ -16,6 +16,7 @@
     emitQ = true;
     queueMicrotask(() => { emitQ = false; for (const f of subs) { try { f(push); } catch (e) { console.error(e); } } });
   }
+  const asked = {};          // what the visible page keeps asking for (n = 9), and when it last did
   const post = (u) => fetch(u, { method: 'POST', keepalive: true }).catch(() => {});
   window.mydock = {
     on(ev, cb) {
@@ -23,7 +24,7 @@
       if (ev === 'config') { cfgSubs.push(cb); if (cfg && strip) cb(cfg); }
     },
     // in the Customise preview, only "the page is on screen" and list refreshes go to the Mac
-    act(kind, n) { if (PREVIEW && !(n === 9 || (kind === 'pick' && (n === 3 || n === 4)))) return; post('/api/act/' + kind + '?n=' + (n | 0)); },
+    act(kind, n) { if (PREVIEW && !(n === 9 || (kind === 'pick' && (n === 3 || n === 4)))) return; if (n === 9) asked[kind] = Date.now(); post('/api/act/' + kind + '?n=' + (n | 0)); },
     run(id) { if (!PREVIEW) post('/api/press?k=' + encodeURIComponent(id)); },
     ui: {},                // drawing helpers the pages share
     preview: PREVIEW,
@@ -35,6 +36,7 @@
     covered() { return !!lockEl && !lockEl.hidden; },
     // nobody is likely looking closely: the screen is dimmed for being left alone, or at night brightness
     quiet() { return dimmed || (bright !== null && bright >= 0); },
+    still() { return !PREVIEW && Date.now() - lastTouch > 60000; }, // nobody touched it for a minute
   };
   // a colour the person chose, and what goes with it: ink = readable on it; lit = the same colour, light enough to read on black
   function tint(hex) {
@@ -51,7 +53,7 @@
   const buzz = (ms) => { if (NATIVE && cfg && cfg.phone && cfg.phone.vibrate) try { NATIVE.vibrate(ms); } catch (e) {} };
 
   // ---------- the stream ----------
-  let es = null, lastMsg = 0, offT = 0, lostT = 0, reloading = false;
+  let es = null, lastMsg = 0, offT = 0, lookT = 0, lostT = 0, reloading = false, snapped = false;
   // the phone app can look for the Mac another way (cable or Wi-Fi) when this one stays away
   const lost = (why) => { if (NATIVE && NATIVE.lost) { try { NATIVE.lost(why); return true; } catch (e) {} } return false; };
   function connect() {
@@ -60,7 +62,10 @@
     es.onopen = () => { lastMsg = Date.now(); setOff(false); };
     es.onmessage = (e) => { lastMsg = Date.now(); let m; try { m = JSON.parse(e.data); } catch (x) { return; } onMsg(m); };
     es.onerror = () => {
-      if (!offT) offT = setTimeout(() => setOff(true), 3000);
+      // a pulled cable: the Android app looks for the other way at once, with this page still up; a Mac that is only
+      // restarting answers again on its own
+      if (!lookT && NATIVE && NATIVE.broke) lookT = setTimeout(() => { try { NATIVE.broke(); } catch (e) {} }, 400);
+      if (!offT) offT = setTimeout(() => setOff(true), 1800);
       if (es.readyState === 2) { es.close(); es = null; setTimeout(check, 2000); } // refused: maybe the cookie is gone
     };
   }
@@ -86,6 +91,9 @@
         }
         if (!PREVIEW || !cfg) applyConfig(m.config);
         emit(); onPush();
+        // a Mac that just restarted does not know which page is showing: ask again now, not at the page's next turn
+        if (snapped) for (const k in asked) if (Date.now() - asked[k] < 31000) window.mydock.act(k, 9);
+        snapped = true;
         break;
       case 'push': push[m.k] = { at: m.at, data: m.d }; emit(); onPush(m.k); break;
       case 'del': delete push[m.k]; emit(); onPush(m.k); break;
@@ -99,7 +107,7 @@
   let shown = [], cur = 0, home = 'apps';
 
   function setOff(on) {
-    if (!on) { clearTimeout(offT); offT = 0; clearTimeout(lostT); lostT = 0; }
+    if (!on) { clearTimeout(lookT); lookT = 0; clearTimeout(offT); offT = 0; clearTimeout(lostT); lostT = 0; }
     else if (!lostT) lostT = setTimeout(() => lost(0), 5000);
     if (offEl) offEl.hidden = !on;
   }
@@ -259,19 +267,21 @@
   function wireKeys(el) {
     el.addEventListener('pointerdown', keyDown);
     el.addEventListener('pointermove', keyMove, { passive: true });
-    el.addEventListener('pointerup', () => keyEnd(true));
-    el.addEventListener('pointercancel', () => keyEnd(false));
+    el.addEventListener('pointerup', (e) => { if (press && e.pointerId === press.id) keyEnd(true); });
+    el.addEventListener('pointercancel', (e) => { if (press && e.pointerId === press.id) keyEnd(false); });
+    el.addEventListener('animationend', (e) => { if (e.animationName === 'ran') e.target.classList.remove('ran'); });
     el.addEventListener('contextmenu', (e) => e.preventDefault());
     el.addEventListener('error', (e) => { const k = e.target.closest && e.target.closest('.key'); if (k) k.classList.remove('img'); }, true); // no icon: the symbol
   }
 
   // ---------- picker popup ----------
-  let pkKey = null, pkT = 0;
+  let pkKey = null, pkT = 0, pkTouched = false;
   const GLYPH = { folder: 'folder', remote: 'hard-drive' };
   function openPicker(t) {
     pkKey = t === 'chrome' ? 'picker-browser' : 'picker-vscode';
     mydock.act('pick', t === 'chrome' ? 3 : 4);
     renderPicker();
+    pkTouched = false;
     pkEl.hidden = false;
     armPicker();
   }
@@ -293,6 +303,7 @@
   // ---------- pushes the shell itself shows ----------
   let lockT = 0, lockShift = 0;
   function onPush(k) {
+    if (!strip) return; // the Mac can answer before the page is ready: everything is drawn when it is
     if (!k || k === 'mac-lock') {
       const d = push['mac-lock'] && push['mac-lock'].data, on = !!(d && d.locked);
       if (lockEl.hidden === on) {
@@ -362,7 +373,10 @@
     window.addEventListener('resize', resnap);
     if ('ResizeObserver' in window) new ResizeObserver(resnap).observe(strip);
     wireKeys(keysEl);
+    // the finger that held the key is still down when the list opens: lifting it must not choose what is under it
+    pkEl.addEventListener('pointerdown', () => { pkTouched = true; });
     pkEl.addEventListener('click', (e) => {
+      if (!pkTouched) return;
       armPicker();
       const it = e.target.closest('.pk-it');
       if (it) { buzz(12); mydock.act('pick', +it.dataset.v); closePicker(); return; }
