@@ -266,7 +266,7 @@
     <h2>Wi‑Fi</h2>
     <p class="sub">Use the phone without the cable, on the same Wi‑Fi as this <span class="hk">Mac</span>. The link is encrypted, and a phone needs the password once to pair.</p>
     <div class="card">
-      <div class="row"><label for="wOn">Allow phones over Wi‑Fi<small id="wOnT">Set a password first</small></label><div class="sw"><input type="checkbox" id="wOn"><span></span></div></div>
+      <div class="row"><label for="wOn">Allow phones over Wi‑Fi<small id="wOnT">Comes on when you set a password below</small></label><div class="sw"><input type="checkbox" id="wOn"><span></span></div></div>
       <div class="row"><span class="lb">Status<small id="wSt">…</small></span></div>
       <div class="row"><span class="lb"><span class="hk">Mac</span> code<small>The phone shows this code when it pairs: check they match</small></span><b id="wCode" style="font-family:ui-monospace,Menlo,monospace;letter-spacing:1px;color:var(--hi)"></b></div>
     </div>
@@ -763,7 +763,7 @@
     try { wifi = JSON.parse(await call('wireless')); } catch (e) { return; }
     const w = wifi, on = !!(saved && saved.wireless && saved.wireless.on);
     $('wOnT').textContent = w.hasPassword ? 'Save to apply' : 'Set a password first';
-    if (on === !!(draft.wireless && draft.wireless.on)) $('wOnT').textContent = w.hasPassword ? 'Phones find this ' + KIND + ' as “' + w.name + '”' : 'Set a password first: it stays off until then';
+    if (on === !!(draft.wireless && draft.wireless.on)) $('wOnT').textContent = w.hasPassword && !on ? 'Off: phones can’t find this ' + KIND : w.hasPassword ? 'Phones find this ' + KIND + ' as “' + w.name + '”' : 'Comes on when you set a password below';
     let st;
     if (w.lockedUntil > Date.now()) st = 'Pairing locked after 3 wrong passwords, until ' + new Date(w.lockedUntil).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '. Paired phones still connect.';
     else if (w.problem) st = w.problem;
@@ -806,9 +806,18 @@
   function pwMsg(t, bad) { $('wPwMsgRow').hidden = false; $('wPwMsg').textContent = t; $('wPwMsg').style.color = bad ? 'var(--red)' : 'var(--lit)'; }
   async function setPw() {
     if ($('wPw').value.length < 6) { pwMsg('Type at least 6 characters', true); $('wPw').focus(); return; }
+    const first = !!wifi && !wifi.hasPassword;
     const err = await call('setPassword', $('wPw').value);
     $('wPw').value = '';
     pwMsg(err || 'Password set. Phones already paired stay paired.', !!err);
+    // the first password is for using Wi-Fi: it comes on at once (only that is saved; other changes still wait for Save)
+    if (first && !err) {
+      try {
+        saved = JSON.parse(await call('saveConfig', JSON.stringify({ ...saved, wireless: { on: true } })));
+        draft.wireless = { on: true }; $('wOn').checked = true; changed();
+        pwMsg('Password set, and Wi‑Fi is on. Pair a phone with the QR code or this password.');
+      } catch (e) { pwMsg('Password set, but Wi‑Fi could not be turned on: ' + e.message, true); }
+    }
     renderWifi();
   }
   $('wSet').addEventListener('click', setPw);

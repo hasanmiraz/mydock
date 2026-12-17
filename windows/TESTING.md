@@ -69,7 +69,7 @@ Try this before the cable, because it needs no drivers.
 
 1. If MyDock isn't on the phone, put it there first: do section 5, or copy `build/MyDock.apk` from the Mac.
 2. On the PC: Customise → **Wi‑Fi** → type a **new password** (6 or more characters) → **Set password**.
-3. Turn on **Allow phones over Wi‑Fi** and press **Save**.
+3. **Allow phones over Wi‑Fi** comes on by itself with the first password (later it is a switch like the others: change it, then **Save**).
 4. Windows Firewall asks about MyDock. Allow it on **private networks** only.
 5. Still under Wi‑Fi, click **Show QR code**. It works once, for 2 minutes.
 6. Open MyDock on the phone. If it says "Waiting for" the Mac's name, tap **Forget** first (you pair with the Mac again
