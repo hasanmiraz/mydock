@@ -55,9 +55,20 @@ public sealed class WinPlatform : IPlatform
         try { dnssd.Stop(); } catch { }
     }
 
-    public void OpenCustomise()
+    bool asking; // Windows is asking who is there
+
+    /// Customise holds the settings, the commands the keys run and the pairing code: whoever opens it shows first that the
+    /// PC is theirs (Windows Hello or the Windows password).
+    public async void OpenCustomise()
     {
-        if (App == null) return;
+        if (App == null || asking) return;
+        if (customise == null)
+        {
+            asking = true;
+            try { if (!await SignIn.Ask(Program.Hwnd)) { Log.W("customise: not opened"); return; } }
+            catch (Exception e) { Log.W("customise: " + e.Message); return; }
+            finally { asking = false; }
+        }
         customise ??= new Customise(App, () => customise = null);
         customise.Show();
     }
