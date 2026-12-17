@@ -2,6 +2,7 @@
 // Clipboard, notifications, the Shortcuts keys, and the Customise window.
 
 import AppKit
+import LocalAuthentication
 import ServiceManagement
 
 // ---------- the Shortcuts page ----------
@@ -88,6 +89,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var media: Media!
     var keys: Shortcuts!
     var customise: CustomiseWindow?
+    private var asking = false // Touch ID or the password is being asked for
     var item: NSStatusItem!
     var phones = 0
 
@@ -340,7 +342,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationShouldHandleReopen(_ s: NSApplication, hasVisibleWindows: Bool) -> Bool { openCustomise(); return false }
 
     @objc func customiseNote(_ n: Notification) { openCustomise() }
+    /// Customise holds the settings, the commands the keys run and the pairing code: whoever opens it shows first that the
+    /// Mac is theirs (Touch ID, Apple Watch or the Mac's password). A Mac without a password has nothing to ask for.
     @objc func openCustomise() {
+        if customise != nil { customise?.show(); return }
+        guard !asking else { return }
+        let ctx = LAContext()
+        var e: NSError?
+        guard ctx.canEvaluatePolicy(.deviceOwnerAuthentication, error: &e) else {
+            if e?.code == LAError.passcodeNotSet.rawValue { showCustomise() }
+            else { log("customise: cannot ask for the password: \(e?.localizedDescription ?? "?")") }
+            return
+        }
+        asking = true
+        ctx.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "open Customise") { ok, err in
+            DispatchQueue.main.async {
+                self.asking = false
+                _ = ctx // kept until it has answered
+                if ok { self.showCustomise() } else { log("customise: not opened (\(err?.localizedDescription ?? "no answer"))") }
+            }
+        }
+    }
+    private func showCustomise() {
         if customise == nil { customise = CustomiseWindow(app: self) }
         customise?.show()
     }
