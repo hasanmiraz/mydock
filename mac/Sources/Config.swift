@@ -10,7 +10,8 @@ final class Config {
     let file = supportDir + "/config.json"
 
     static let pageIds = ["shortcuts", "apps", "clipboard", "media"]
-    static let actionTypes: Set<String> = ["app", "open", "command", "chrome", "vscode", "page", "media"]
+    static let actionTypes: Set<String> = ["app", "open", "command", "chrome", "vscode", "page", "media", "keys"]
+    static let shows = ["icon", "label", "keys"], shapes = ["square", "round", "cap", "hex"]
     static let tileTypes: Set<String> = ["key", "clock", "weather", "stat", "media", "volume", "clipboard", "apps", "note", "space"]
 
     init() {
@@ -68,8 +69,9 @@ final class Config {
     private static func some(_ v: Any?, _ of: [String]) -> [String] { (v as? [String]).map { g in of.filter { g.contains($0) } } ?? of }
     private static func cleanColor(_ v: Any?) -> String? { (v as? String).flatMap { $0.range(of: "^#[0-9a-fA-F]{6}$", options: .regularExpression) != nil ? $0 : nil } }
 
-    /// Keys (the Shortcuts page) or tiles (the person's own pages: keys too, and live widgets, each with a size).
-    private static func cleanTiles(_ v: Any?, max most: Int, only: Set<String>, columns: Int, seen: inout Set<String>) -> [[String: Any]] {
+    /// Keys (the Shortcuts page) or tiles (the person's own pages: keys too, and live widgets, each with a size; on a page with
+    /// free placement each also has its place, x and y, and stays inside the page's columns and rows).
+    private static func cleanTiles(_ v: Any?, max most: Int, only: Set<String>, columns: Int, rows: Int = 6, free: Bool = false, seen: inout Set<String>) -> [[String: Any]] {
         var out: [[String: Any]] = []
         let plain = only == ["key"]
         for k in (v as? [[String: Any]]) ?? [] {
@@ -81,6 +83,10 @@ final class Config {
                 t = ["label": String(((k["label"] as? String) ?? "").prefix(40)), "icon": String(((k["icon"] as? String) ?? "square").prefix(40)),
                      "color": cleanColor(k["color"]) ?? "#7f8ea3", "action": act]
                 if k["symbol"] as? Bool == true { t["symbol"] = true } // the symbol instead of the app's icon
+                // what the key shows (absent: its icon, and its name when look.names), its shape, and whether its colour fills it
+                if let sh = k["show"] as? [String] { let s = shows.filter { sh.contains($0) }; if !s.isEmpty { t["show"] = s } }
+                let shape = one(k["shape"], shapes, ""); if !shape.isEmpty { t["shape"] = shape }
+                if k["fill"] as? Bool == true { t["fill"] = true }
             } else {
                 if let c = cleanColor(k["color"]) { t["color"] = c } // without one it follows the accent
                 if type == "stat" { t["stat"] = one(k["stat"], ["cpu", "gpu", "mem", "net"], "cpu") }
@@ -89,7 +95,10 @@ final class Config {
                     let z = one(k["size"], ["small", "large"], ""); if !z.isEmpty { t["size"] = z }
                 }
             }
-            if !plain { t["type"] = type; t["w"] = num(k["w"], 1, columns, 1); t["h"] = num(k["h"], 1, 6, 1) }
+            if !plain && free {
+                let x = num(k["x"], 0, columns - 1, 0), y = num(k["y"], 0, rows - 1, 0)
+                t["type"] = type; t["x"] = x; t["y"] = y; t["w"] = num(k["w"], 1, columns - x, 1); t["h"] = num(k["h"], 1, rows - y, 1)
+            } else if !plain { t["type"] = type; t["w"] = num(k["w"], 1, columns, 1); t["h"] = num(k["h"], 1, 6, 1) }
             var id = cleanId(k["id"])
             if id.isEmpty || seen.contains(id) { id = "k" + shortHash(UUID().uuidString) }
             seen.insert(id)
@@ -109,6 +118,10 @@ final class Config {
         case "command": if act["command"] == nil { return nil }
         case "page": let p = cleanId(a["page"]); if p.isEmpty { return nil }; act["page"] = p // the phone moves to that page itself
         case "media": act["media"] = one(a["media"], ["play", "next", "prev", "up", "down", "mute"], "play") // the phone sends the Media page's own action
+        case "keys": // keys pressed on the Mac (Keys.swift); held while the phone's key is held: one chord only
+            guard let keys = KeyBinding.normalise(a["keys"] as? String) else { return nil }
+            act["keys"] = keys
+            if a["hold"] as? Bool == true && !keys.contains(" ") { act["hold"] = true }
         default: break
         }
         return act
@@ -132,9 +145,12 @@ final class Config {
                 own += 1
                 let pid = id.isEmpty || ids.contains(id) ? "p" + shortHash(UUID().uuidString) : id
                 ids.insert(pid)
-                let cols = num(g["columns"], 1, 8, 4)
-                pages.append(["id": pid, "title": name.isEmpty ? "My page" : name, "enabled": on, "custom": true, "columns": cols, "rows": num(g["rows"], 1, 6, 3),
-                              "tiles": cleanTiles(g["tiles"], max: 48, only: tileTypes, columns: cols, seen: &seen)])
+                let free = g["free"] as? Bool == true // tiles where the person put them, on a finer grid
+                let cols = num(g["columns"], 1, free ? 24 : 8, 4), rows = num(g["rows"], 1, free ? 16 : 6, 3)
+                var pg: [String: Any] = ["id": pid, "title": name.isEmpty ? "My page" : name, "enabled": on, "custom": true, "columns": cols, "rows": rows,
+                                         "tiles": cleanTiles(g["tiles"], max: 48, only: tileTypes, columns: cols, rows: rows, free: free, seen: &seen)]
+                if free { pg["free"] = true }
+                pages.append(pg)
             }
         }
         for id in pageIds where !ids.contains(id) { pages.append(["id": id, "title": titles[id]!, "enabled": true]) }

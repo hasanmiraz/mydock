@@ -80,6 +80,14 @@
   .kgrid.own { grid-auto-flow: row dense; }
   .kgrid.own .kk { aspect-ratio: auto; min-width: 0; min-height: 0; padding: 6px 8px; }
   .kk.wd .pic { color: var(--kl, var(--lit)); width: 22px; height: 22px; } .kk.wd { background: var(--s2); }
+  .kk kbd { font-family: inherit; font-weight: 600; font-size: 11px; line-height: 1.2; color: var(--hi); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .kk.s-square { border-radius: 3px; } .kk.s-round { border-radius: 999px; } .kk.s-cap { box-shadow: inset 0 -4px 0 rgba(0,0,0,.38); }
+  .kk.s-hex { border-radius: 0; clip-path: polygon(22% 0, 78% 0, 100% 50%, 78% 100%, 22% 100%, 0 50%); }
+  .kk.fill { background: var(--kc); color: var(--kci); } .kk.fill .pic, .kk.fill kbd { color: var(--kci); }
+  /* free placement: the grid's cells, where a tile can go */
+  .kgrid.free { gap: 4px; } .kgrid.free .cell { border-radius: 4px; background: #121110; }
+  .kgrid.free .kk { z-index: 1; touch-action: none; } .kgrid.free .kk.moving { opacity: .75; z-index: 2; } .kgrid.free .kk.bad { box-shadow: inset 0 0 0 2px var(--red); }
+  .seg { display: flex; gap: 4px; } .seg .btn.on { background: var(--acc); color: var(--ink); }
   .kk.sp { background: none; box-shadow: inset 0 0 0 1px var(--s2); color: var(--mut); } .kk.sp .pic { color: var(--mut); }
   .kk .rz { position: absolute; right: 0; bottom: 0; width: 22px; height: 22px; cursor: nwse-resize; display: none; touch-action: none; background: linear-gradient(135deg, transparent 50%, var(--acc) 50%); }
   .kk.sel .rz { display: block; }
@@ -125,7 +133,7 @@
   aside .tabs .btn.on { background: var(--hi); color: #17120c; }
   aside p { color: var(--mut); margin: 0; font-size: 12px; }
 
-  .bar { position: fixed; left: var(--aside); right: 0; bottom: 0; display: flex; gap: 8px; align-items: center; padding: 12px 26px; background: var(--bg); border-top: 1px solid var(--line); }
+  .bar { position: fixed; z-index: 5; left: var(--aside); right: 0; bottom: 0; display: flex; gap: 8px; align-items: center; padding: 12px 26px; background: var(--bg); border-top: 1px solid var(--line); }
   .bar .msg { color: var(--mut); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .bar .msg.dirty { color: var(--warn); }
 </style>
@@ -159,6 +167,7 @@
     <div class="card">
       <div class="row"><span class="lb">Empty page<small>Fill it with your own keys and live tiles</small></span><button class="btn" data-new="empty">Add</button></div>
       <div class="row"><span class="lb">At a glance<small>Clock, weather, usage, what is playing and your last copies, ready to change</small></span><button class="btn" data-new="glance">Add</button></div>
+      <div class="row"><span class="lb">Keyboard<small>Keys for common shortcuts, placed freely: change them, move them, add your own</small></span><button class="btn" data-new="keyboard">Add</button></div>
     </div>
     <p class="sub" id="pgFull" style="margin-top:10px" hidden>12 pages of your own is the most.</p>
   </section>
@@ -166,7 +175,8 @@
   <section data-sec="grid" hidden>
     <p class="sub" id="gSub"></p>
     <div class="card"><div class="row"><label for="cols">Columns</label><select id="cols"></select></div>
-      <div class="row" id="rowsRow"><label for="rows">Rows<small>More are added when the tiles need them</small></label><select id="rows"></select></div></div>
+      <div class="row" id="rowsRow"><label for="rows">Rows<small id="rowsN">More are added when the tiles need them</small></label><select id="rows"></select></div>
+      <div class="row" id="freeRow"><label for="pgFree">Free placement<small>Put each tile where you want it, on a finer grid, like the keys of a keyboard. The phone shows the page as laid out here, upright too, so a wide layout is best on a phone lying on its side</small></label><div class="sw"><input type="checkbox" id="pgFree"><span></span></div></div></div>
     <div class="card chips" id="chips" style="margin-top:10px"></div>
     <div class="card" style="margin-top:10px"><div class="kgrid" id="kgrid"></div></div>
     <div class="card edit" id="kedit" hidden>
@@ -182,6 +192,7 @@
           <option value="app">Opens an app</option>
           <option value="open">Opens a file, folder or link</option>
           <option value="command">Runs a command</option>
+          <option value="keys">Presses keys</option>
           <option value="page">Goes to another page</option>
           <option value="media" data-feat="media">Plays, pauses or changes the volume</option>
           <option value="chrome" data-feat="chromeProfiles">Chrome profile picker</option>
@@ -192,6 +203,12 @@
       <div class="row" id="rCmd"><span class="lb">Command</span><div><textarea id="kCmd" spellcheck="false" placeholder="open -a Safari"></textarea><small id="kCmdNote">Runs with /bin/sh in your home folder.</small></div></div>
       <div class="row" id="rPage"><span class="lb">Page</span><select id="kPage"></select></div>
       <div class="row" id="rMedia"><span class="lb">Player</span><select id="kMedia"><option value="play">Play or pause</option><option value="next">Next</option><option value="prev">Previous</option><option value="up">Volume up</option><option value="down">Volume down</option><option value="mute">Mute</option></select></div>
+      <div class="row" id="rKeys"><span class="lb">Keys</span><div><div style="display:flex;gap:6px"><input type="text" id="kKeys" spellcheck="false" autocomplete="off" maxlength="200" style="flex:1;font-family:ui-monospace,Menlo,monospace" placeholder="mod+shift+p">
+        <button class="btn" id="kRec">Record</button></div><small id="kKeysN"></small></div></div>
+      <div class="row" id="rHold"><span class="lb">Hold</span><div><label class="home"><input type="checkbox" id="kHold"> The keys stay down while the key is held on the phone</label><small>As for push to talk. One chord only, not keys one after another</small></div></div>
+      <div class="row" id="rShow"><span class="lb">Shows</span><div class="seg" id="kShow"><button class="btn" data-sh="icon">Icon</button><button class="btn" data-sh="label">Name</button><button class="btn" data-sh="keys">Keys</button></div></div>
+      <div class="row" id="rShape"><span class="lb">Shape</span><div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><select id="kShape"><option value="">Rounded</option><option value="square">Square</option><option value="round">Round</option><option value="cap">Keycap</option><option value="hex">Hexagon</option></select>
+        <label class="home"><input type="checkbox" id="kFill"> Filled with its colour</label></div></div>
       <div class="row" id="rColor"><span class="lb">Colour</span><div class="colors" id="kColors"></div></div>
       <div class="row" id="rPic"><span class="lb">Picture</span><div><select id="kPic"><option value="app">The app’s own icon</option><option value="symbol">A symbol</option></select></div></div>
       <div class="row" style="align-items:flex-start" id="rSym"><span class="lb">Symbol</span><div><input type="text" id="kIconQ" placeholder="Search icons…" style="width:100%"><div class="icons" id="kIcons"></div></div></div>
@@ -329,6 +346,41 @@
   // the accents on offer; any other colour can be picked too
   const ACCENTS = [['Tangerine', '#ff8a3d'], ['Coral', '#f9776a'], ['Rose', '#f47bb4'], ['Iris', '#9b8cff'], ['Sky', '#5fa8ff'], ['Lagoon', '#35c2d6'], ['Fern', '#62c96b'], ['Lime', '#c3dd4a'], ['Sun', '#ffcf4a'], ['Sand', '#d8c3a5'], ['Chalk', '#f2ede4']];
   const STATS = { cpu: 'CPU', gpu: 'GPU', mem: 'Memory', net: 'Network' };
+  // ---------- the keys a key presses: the same rules as KeyBinding on the computer (PROTOCOL.md §8) ----------
+  const KB_MODS = ['mod', 'ctrl', 'alt', 'shift', 'cmd'];
+  const KB_NAMED = new Set(['enter', 'tab', 'space', 'esc', 'backspace', 'delete', 'home', 'end', 'pageup', 'pagedown', 'up', 'down', 'left', 'right', 'insert']);
+  const KB_ALIAS = { control: 'ctrl', option: 'alt', opt: 'alt', command: 'cmd', meta: 'cmd', win: 'cmd', super: 'cmd', return: 'enter', escape: 'esc', del: 'delete',
+    pgup: 'pageup', pgdn: 'pagedown', ins: 'insert', arrowup: 'up', arrowdown: 'down', arrowleft: 'left', arrowright: 'right', minus: '-', equal: '=', equals: '=',
+    comma: ',', period: '.', dot: '.', slash: '/', backslash: '\\', semicolon: ';', quote: "'", apostrophe: "'", bracketleft: '[', bracketright: ']', backquote: '`', grave: '`', backtick: '`' };
+  const kbKey = (k) => KB_NAMED.has(k) || /^[a-z0-9]$/.test(k) || (k.length === 1 && "-=[]\\;',./`".includes(k)) || /^f([1-9]|1[0-9]|20)$/.test(k);
+  /// the canonical text of a binding, or null when it is not one
+  function kbNorm(text) {
+    const parts = String(text == null ? '' : text).toLowerCase().split(/[ \t\n\r]+/).filter(Boolean);
+    if (!parts.length || parts.length > 16) return null;
+    const out = []; let chords = 0;
+    for (const p of parts) {
+      if (/^[0-9]{1,4}ms$/.test(p)) { const ms = parseInt(p, 10); if (ms < 1 || ms > 5000) return null; out.push(ms + 'ms'); continue; }
+      const mods = new Set(); let key = null;
+      for (const raw of p.split('+')) {
+        if (!raw) return null;
+        const t = KB_ALIAS[raw] || raw;
+        if (KB_MODS.includes(t)) { if (mods.has(t)) return null; mods.add(t); } else if (kbKey(t) && key == null) key = t; else return null;
+      }
+      out.push(KB_MODS.filter((m) => mods.has(m)).concat(key == null ? [] : [key]).join('+')); chords++;
+    }
+    return chords ? out.join(' ') : null;
+  }
+  /// how a binding reads on this computer: ⌘⇧P on a Mac, Ctrl+Shift+P on a PC (as the phone shows it)
+  function kbText(b) {
+    const mac = KIND === 'Mac';
+    const N = mac ? { mod: '⌘', cmd: '⌘', ctrl: '⌃', alt: '⌥', shift: '⇧', enter: '↩', tab: '⇥', space: 'Space', esc: 'esc', backspace: '⌫', delete: '⌦', home: '↖', end: '↘', pageup: '⇞', pagedown: '⇟', up: '↑', down: '↓', left: '←', right: '→', insert: 'Ins' }
+      : { mod: 'Ctrl', ctrl: 'Ctrl', alt: 'Alt', shift: 'Shift', cmd: 'Win', enter: 'Enter', tab: 'Tab', space: 'Space', esc: 'Esc', backspace: 'Backspace', delete: 'Del', home: 'Home', end: 'End', pageup: 'PgUp', pagedown: 'PgDn', up: '↑', down: '↓', left: '←', right: '→', insert: 'Ins' };
+    const order = mac ? ['ctrl', 'alt', 'shift', 'cmd', 'mod'] : ['mod', 'ctrl', 'alt', 'shift', 'cmd'];
+    return String(b || '').split(' ').filter((x) => x && !/ms$/.test(x)).map((c) => {
+      const p = c.split('+'), key = KB_MODS.includes(p[p.length - 1]) ? null : p.pop();
+      return [...new Set(order.filter((m) => p.includes(m)).map((m) => N[m]))].concat(key == null ? [] : [N[key] || key.toUpperCase()]).join(mac ? '' : '+');
+    }).join('  ');
+  }
   const newId = (c) => c + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
   const pg = (id) => draft.pages.find((p) => p.id === (id || page));
   const own = () => { const p = page && pg(); return p && p.custom ? p : null; };
@@ -460,26 +512,40 @@
   // a symbol for an app that may have no icon of its own
   const ANY = ['rocket', 'zap', 'compass', 'leaf', 'flame', 'target', 'package', 'puzzle', 'globe', 'flower-2', 'gamepad-2', 'coffee', 'sprout', 'umbrella', 'palette', 'lightbulb'];
   let cell = [1, 1]; // one cell's size in the editor, for the resize corner
+  const opts = (id, n) => { const e = $(id); if (e.options.length !== n) e.innerHTML = Array.from({ length: n }, (_, i) => '<option>' + (i + 1) + '</option>').join(''); };
   function renderKeys() {
     if (sec !== 'grid') return;
-    const p = own(), ks = list(), g = $('kgrid'), cols = p ? p.columns : draft.shortcuts.columns, R = $('rowsRow');
-    $('gSub').textContent = p ? 'Add tiles, drag them to reorder, and pull the corner of the chosen one to resize it. On an upright phone the same tiles are laid out in fewer columns.'
+    const p = own(), ks = list(), g = $('kgrid'), cols = p ? p.columns : draft.shortcuts.columns, R = $('rowsRow'), free = !!(p && p.free);
+    opts('cols', free ? 24 : 8); opts('rows', free ? 16 : 6);
+    $('freeRow').hidden = !p; $('pgFree').checked = free;
+    $('rowsN').textContent = free ? 'The page is exactly this tall' : 'More are added when the tiles need them';
+    $('gSub').textContent = free ? 'Add tiles, drag them where you want them, and pull the corner of the chosen one to resize it. Tiles cannot overlap.'
+      : p ? 'Add tiles, drag them to reorder, and pull the corner of the chosen one to resize it. On an upright phone the same tiles are laid out in fewer columns.'
       : 'Tap a key to edit it, drag to reorder.' + (feats && !feats.has('chromeProfiles') ? '' : ' Keys for Chrome and VS Code also open a list when held on the phone.');
     $('cols').value = cols; R.hidden = !p; if (p) $('rows').value = p.rows;
     $('chips').hidden = !p;
     for (const b of $('chips').children) b.disabled = ks.length >= 48;
-    g.classList.toggle('own', !!p);
+    g.classList.toggle('own', !!p); g.classList.toggle('free', free);
     g.style.gridTemplateColumns = 'repeat(' + cols + ', minmax(0, 1fr))';
     g.style.gridTemplateRows = '';
     if (p) {
-      const rows = Math.max(p.rows, pack(ks, cols)), w = (g.clientWidth - 24 - 6 * (cols - 1)) / cols, h = Math.max(34, Math.round((g.clientWidth - 24) * .45 / rows));
-      g.style.gridTemplateRows = 'repeat(' + rows + ', ' + h + 'px)'; cell = [w + 6, h + 6];
+      const gap = free ? 4 : 6, rows = free ? p.rows : Math.max(p.rows, pack(ks, cols)), w = (g.clientWidth - 24 - gap * (cols - 1)) / cols;
+      const h = free ? Math.max(26, Math.round((g.clientWidth - 24) * .45 / rows)) : Math.max(34, Math.round((g.clientWidth - 24) * .45 / rows));
+      g.style.gridTemplateRows = 'repeat(' + rows + ', ' + h + 'px)'; cell = [w + gap, h + gap];
     }
-    g.innerHTML = ks.map((k, i) => {
-      const wd = p && k.type !== 'key', src = wd ? '' : keyImg(k);
-      return '<div class="kk' + (k.id === sel ? ' sel' : '') + (wd ? k.type === 'space' ? ' sp' : ' wd' : '') + '" draggable="true" data-i="' + i + '" style="' + (wd && k.color ? '--kl:' + tint(k.color).lit : '') +
-        (p ? ';grid-column:span ' + Math.min(cols, k.w) + ';grid-row:span ' + k.h : '') + '">' +
-        (src ? '<i class="pic"><img class="ki" alt="" draggable="false" src="' + esc(src) + '"></i>' : pic(wd ? TILES[k.type][1] : k.icon)) + '<span>' + esc(wd ? tileName(k) : k.label || ' ') + '</span>' + (p ? '<i class="rz"></i>' : '') + '</div>';
+    const at = (k) => free ? ';grid-column:' + (k.x + 1) + ' / span ' + k.w + ';grid-row:' + (k.y + 1) + ' / span ' + k.h : p ? ';grid-column:span ' + Math.min(cols, k.w) + ';grid-row:span ' + k.h : '';
+    // free: the empty cells first, under the tiles
+    let cells = '';
+    if (free) for (let y = 0; y < p.rows; y++) for (let x = 0; x < cols; x++) cells += '<i class="cell" style="grid-column:' + (x + 1) + ';grid-row:' + (y + 1) + '"></i>';
+    g.innerHTML = cells + ks.map((k, i) => {
+      const wd = p && k.type !== 'key', src = wd ? '' : keyImg(k), a = k.action || {};
+      const show = !wd && Array.isArray(k.show) && k.show.length ? k.show : null, look = wd ? '' : (k.shape ? ' s-' + k.shape : '') + (k.fill ? ' fill' : '');
+      const fill = !wd && k.fill ? ';--kc:' + tint(k.color || draft.look.accent).c + ';--kci:' + tint(k.color || draft.look.accent).ink : '';
+      const keys = !wd && a.type === 'keys' && a.keys && (!show || show.includes('keys')) ? '<kbd>' + esc(kbText(a.keys)) + '</kbd>' : '';
+      const picOn = wd || !show || show.includes('icon'), nameOn = wd || !show || show.includes('label');
+      return '<div class="kk' + look + (k.id === sel ? ' sel' : '') + (wd ? k.type === 'space' ? ' sp' : ' wd' : '') + '" draggable="' + !free + '" data-i="' + i + '" style="' + (wd && k.color ? '--kl:' + tint(k.color).lit : '') + fill + at(k) + '">' +
+        (picOn ? (src ? '<i class="pic"><img class="ki" alt="" draggable="false" src="' + esc(src) + '"></i>' : pic(wd ? (TILES[k.type] || TILES.space)[1] : k.icon)) : '') +
+        (nameOn || !keys ? '<span>' + esc(wd ? tileName(k) : k.label || ' ') + '</span>' : '') + (show && show.includes('keys') ? keys : keys && !nameOn ? keys : '') + (p ? '<i class="rz"></i>' : '') + '</div>';
     }).join('') + (!p && ks.length < 48 ? '<div class="kk add" data-add="1"><i class="pic">' + icon('plus') + '</i>' + '<span>Add key</span></div>' : '');
     renderEdit();
   }
@@ -499,6 +565,41 @@
     }
     return rows;
   }
+  // ---------- free placement: every tile has its place; none may overlap ----------
+  const hits = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  /// would tile t fit at x, y with w, h (inside the page, over no other tile)?
+  function fits(p, t, x, y, w, h) {
+    if (x < 0 || y < 0 || w < 1 || h < 1 || x + w > p.columns || y + h > p.rows) return false;
+    const r = { x, y, w, h };
+    return !p.tiles.some((o) => o !== t && o.x != null && hits(r, o));
+  }
+  /// the first free place for a tile this size (row by row), or null
+  function room(p, t, w, h) {
+    for (let y = 0; y + h <= p.rows; y++) for (let x = 0; x + w <= p.columns; x++) if (fits(p, t, x, y, w, h)) return { x, y };
+    return null;
+  }
+  /// a new tile on a free page: its own size if there is room, else one cell; false when the page is full
+  function placeNew(p, t) {
+    t.w = Math.min(t.w, p.columns); t.h = Math.min(t.h, p.rows);
+    let r = room(p, t, t.w, t.h);
+    if (!r) { t.w = 1; t.h = 1; r = room(p, t, 1, 1); }
+    if (!r) return false;
+    t.x = r.x; t.y = r.y; return true;
+  }
+  /// the places the phone would give these tiles (the grid's "dense" first-fit), for turning free placement on
+  function places(tiles, cols) {
+    const used = [];
+    return tiles.map((t) => {
+      const w = Math.min(cols, t.w), h = t.h;
+      for (let y = 0; ; y++) for (let x = 0; x + w <= cols; x++) {
+        let ok = true;
+        for (let j = y; ok && j < y + h; j++) for (let i = x; i < x + w; i++) if (used[j * cols + i]) { ok = false; break; }
+        if (!ok) continue;
+        for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) used[j * cols + i] = 1;
+        return { x, y, w, h };
+      }
+    });
+  }
   // the same picture the phone shows: the app's icon (drawn by the Mac), or the symbol
   const KEY_APP = { chrome: 'com.google.Chrome', vscode: 'com.microsoft.VSCode' };
   function keyImg(k) {
@@ -516,10 +617,27 @@
     if (!k) return;
     const p = own(), wd = p && k.type !== 'key', a = k.action || {}, t = wd ? '' : a.type, show = (id, on) => { $(id).hidden = !on; };
     show('rSize', p); show('rStat', wd && k.type === 'stat'); show('rNote', wd && k.type === 'note'); show('rNoteZ', wd && k.type === 'note');
-    show('rLabel', !wd); show('rDoes', !wd); show('rColor', wd && k.type !== 'space');
+    show('rLabel', !wd); show('rDoes', !wd); show('rColor', wd ? k.type !== 'space' : !!k.fill);
+    show('rShow', !wd); show('rShape', !wd); show('rKeys', t === 'keys'); show('rHold', t === 'keys');
+    if (!wd) {
+      const eff = k.show && k.show.length ? k.show : ['icon'].concat(draft.look.names ? ['label'] : []);
+      for (const b of $('kShow').children) { b.classList.toggle('on', eff.includes(b.dataset.sh)); b.disabled = b.dataset.sh === 'keys' && t !== 'keys'; }
+      $('kShape').value = k.shape || ''; $('kFill').checked = !!k.fill;
+    }
+    if (t === 'keys') {
+      if (document.activeElement !== $('kKeys') && !rec) $('kKeys').value = a.keys || '';
+      const n = kbNorm($('kKeys').value);
+      if (!rec) { $('kKeysN').textContent = n ? 'Presses ' + kbText(n) + (n.includes(' ') ? ', one after another' : '') : $('kKeys').value.trim() ? 'Not keys MyDock knows. Write them like mod+shift+p, cmd+k cmd+s or ctrl+a 200ms delete'
+        : 'Record them, or write them: mod (' + (KIND === 'Mac' ? 'Cmd' : 'Ctrl') + '), ctrl, alt, shift, cmd' + (KIND === 'Mac' ? '' : ' (Windows key)') + ', and a key; a space between keys pressed one after another'; }
+      $('kKeysN').style.color = n || !$('kKeys').value.trim() || rec ? '' : 'var(--red)';
+      $('kHold').checked = !!a.hold; $('kHold').disabled = !!(n && n.includes(' '));
+    }
     if (p) {
       $('szW').textContent = Math.min(k.w, p.columns); $('szH').textContent = k.h;
-      for (const b of $('rSize').querySelectorAll('[data-st]')) { const [d, o] = b.dataset.st; b.disabled = o === '-' ? k[d] <= 1 : k[d] >= (d === 'w' ? p.columns : 6); }
+      for (const b of $('rSize').querySelectorAll('[data-st]')) {
+        const [d, o] = b.dataset.st;
+        b.disabled = o === '-' ? k[d] <= 1 : p.free ? !fits(p, k, k.x, k.y, k.w + (d === 'w'), k.h + (d === 'h')) : k[d] >= (d === 'w' ? p.columns : 6);
+      }
     }
     if (k.type === 'stat') $('kStat').value = k.stat;
     if (k.type === 'note') { if (document.activeElement !== $('kText')) $('kText').value = k.text || ''; $('kNoteZ').value = k.size || ''; }
@@ -530,11 +648,11 @@
     if (t === 'app') renderApps();
     if (t === 'page') { $('kPage').innerHTML = draft.pages.filter((x) => x.id !== page).map((x) => '<option value="' + x.id + '">' + esc(x.title) + '</option>').join(''); $('kPage').value = a.page; }
     if (t === 'media') $('kMedia').value = a.media;
-    const sym = t === 'command' || t === 'page' || t === 'media'; // no app to take a picture from
+    const sym = t === 'command' || t === 'page' || t === 'media' || t === 'keys'; // no app to take a picture from
     $('rPic').hidden = wd || sym;
     $('kPic').value = k.symbol ? 'symbol' : 'app';
     $('rSym').hidden = wd || (!sym && !k.symbol);
-    if (wd) $('kColors').innerHTML = '<button class="btn' + (k.color ? '' : ' on') + '" data-c="">Accent</button>' + COLORS.map((c) => '<i data-c="' + c + '" style="background:' + c + '"' + (c === k.color ? ' class="on"' : '') + '></i>').join('') +
+    if (wd || k.fill) $('kColors').innerHTML = '<button class="btn' + (k.color ? '' : ' on') + '" data-c="">Accent</button>' + COLORS.map((c) => '<i data-c="' + c + '" style="background:' + c + '"' + (c === k.color ? ' class="on"' : '') + '></i>').join('') +
       '<input type="color" id="kColor" value="' + esc(k.color || draft.look.accent) + '">';
     if (!wd) renderIcons();
   }
@@ -589,13 +707,31 @@
     if (type === 'stat') o.stat = 'cpu';
     if (type === 'note') o.text = 'Your text';
     return Object.assign(o, more); };
+  // a page of common shortcuts, placed freely on a 12 x 4 grid, ready to change
+  function keyboard() {
+    const k = (label, keys, x, y, w, h, more) => Object.assign({ id: newId('t'), type: 'key', label, icon: 'keyboard', color: draft.look.accent, x, y, w: w || 1, h: h || 1,
+      show: ['keys'], shape: 'cap', action: { type: 'keys', keys } }, more);
+    const lab = { show: ['label', 'keys'] };
+    return { free: true, columns: 12, rows: 4, tiles: [
+      k('Escape', 'esc', 0, 0), k('Undo', 'mod+z', 1, 0, 1, 1, lab), k('Redo', 'mod+shift+z', 2, 0, 1, 1, lab), k('Cut', 'mod+x', 3, 0, 1, 1, lab), k('Copy', 'mod+c', 4, 0, 1, 1, lab),
+      k('Paste', 'mod+v', 5, 0, 1, 1, lab), k('Select all', 'mod+a', 6, 0, 1, 1, lab), k('Find', 'mod+f', 7, 0, 1, 1, lab), k('Save', 'mod+s', 8, 0, 1, 1, lab),
+      k('New tab', 'mod+t', 9, 0, 1, 1, lab), k('Close tab', 'mod+w', 10, 0, 1, 1, lab), k('Reopen tab', 'mod+shift+t', 11, 0, 1, 1, lab),
+      k('Tab', 'tab', 0, 1, 2), k('Shift tab', 'shift+tab', 0, 2, 2),
+      k('Page up', 'pageup', 3, 1), k('Page down', 'pagedown', 3, 2), k('Home', 'home', 4, 1), k('End', 'end', 4, 2),
+      k('Up', 'up', 7, 1), k('Left', 'left', 6, 2), k('Down', 'down', 7, 2), k('Right', 'right', 8, 2),
+      k('Enter', 'enter', 10, 1, 2, 2, { fill: true }),
+      k('Space', 'space', 2, 3, 6, 1), k('Hold Shift', 'shift', 0, 3, 2, 1, { show: ['label', 'keys'], action: { type: 'keys', keys: 'shift', hold: true } }),
+      k('Delete word', KIND === 'Mac' ? 'alt+backspace' : 'ctrl+backspace', 9, 3, 3, 1, lab),
+    ] };
+  }
   const can = (type) => !TILES[type][4] || !feats || feats.has(TILES[type][4]);
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-new]'); if (!b || !draft) return;
-    const glance = b.dataset.new === 'glance', base = glance ? 'At a glance' : 'My page';
+    const kind = b.dataset.new, glance = kind === 'glance', base = glance ? 'At a glance' : kind === 'keyboard' ? 'Keyboard' : 'My page';
     let title = base; for (let n = 2; draft.pages.some((p) => p.title === title); n++) title = base + ' ' + n;
     const p = { id: newId('p'), title, enabled: true, custom: true, columns: 4, rows: 3, tiles: !glance ? [] : [
       tile('clock'), tile('weather'), tile('stat'), tile('stat', { stat: 'mem' }), tile('clipboard'), tile('media')].filter((t) => can(t.type)) };
+    if (kind === 'keyboard') Object.assign(p, keyboard());
     draft.pages.push(p);
     changed(); open(null, p.id); $('pgName').focus(); $('pgName').select();
   });
@@ -613,19 +749,48 @@
     open('pages'); changed(); showPage(draft.homePage);
     $('msg').textContent = '“' + p.title + '” deleted. Revert brings it back until you save';
   });
-  $('cols').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => '<option>' + n + '</option>').join('');
-  $('cols').addEventListener('change', () => { const p = own(), n = +$('cols').value; if (p) { p.columns = n; for (const t of p.tiles) t.w = Math.min(t.w, n); } else draft.shortcuts.columns = n; renderKeys(); changed(); });
-  $('rows').innerHTML = [1, 2, 3, 4, 5, 6].map((n) => '<option>' + n + '</option>').join('');
-  $('rows').addEventListener('change', () => { own().rows = +$('rows').value; renderKeys(); changed(); });
+  opts('cols', 8); opts('rows', 6);
+  // a free page is never made smaller than its tiles need
+  const needs = (p, d) => Math.max(1, ...p.tiles.map((t) => d === 'w' ? t.x + t.w : t.y + t.h));
+  $('cols').addEventListener('change', () => {
+    const p = own(); let n = +$('cols').value;
+    if (p && p.free) { if (n < needs(p, 'w')) { n = needs(p, 'w'); $('msg').textContent = 'Move or shrink the tiles on the right first'; } p.columns = n; }
+    else if (p) { p.columns = n; for (const t of p.tiles) t.w = Math.min(t.w, n); } else draft.shortcuts.columns = n;
+    renderKeys(); changed();
+  });
+  $('rows').addEventListener('change', () => {
+    const p = own(); let n = +$('rows').value;
+    if (p.free && n < needs(p, 'h')) { n = needs(p, 'h'); $('msg').textContent = 'Move or shrink the tiles at the bottom first'; }
+    p.rows = n; renderKeys(); changed();
+  });
+  $('pgFree').addEventListener('change', () => {
+    const p = own(); if (!p) return;
+    if ($('pgFree').checked) { // where the phone would put them now, as a start
+      const pl = places(p.tiles, p.columns);
+      p.tiles.forEach((t, i) => Object.assign(t, pl[i]));
+      p.free = true; p.rows = Math.min(16, Math.max(p.rows, needs(p, 'h')));
+    } else {
+      delete p.free; p.columns = Math.min(8, p.columns); p.rows = Math.min(6, p.rows);
+      for (const t of p.tiles) { delete t.x; delete t.y; t.w = Math.min(t.w, p.columns); t.h = Math.min(t.h, 6); }
+    }
+    renderKeys(); changed();
+  });
   $('chips').addEventListener('click', (e) => {
     const b = e.target.closest('[data-tile]'); if (!b) return;
     const t = tile(b.dataset.tile), p = own();
     t.w = Math.min(t.w, p.columns);
+    if (p.free && !placeNew(p, t)) { $('msg').textContent = 'No room left on this page: make it bigger, or move tiles'; return; }
     p.tiles.push(t); sel = t.id; renderKeys(); changed();
     const f = t.type === 'key' ? $('kLabel') : t.type === 'note' ? $('kText') : null; if (f) { f.focus(); f.select(); }
   });
   $('rSize').addEventListener('click', (e) => { const b = e.target.closest('[data-st]'); if (b) size(cur(), b.dataset.st[0], cur()[b.dataset.st[0]] + (b.dataset.st[1] === '+' ? 1 : -1)); });
   function size(t, d, n) {
+    const p = own();
+    if (p && p.free) { // as far as the page and the other tiles let it
+      n = Math.max(1, n);
+      if (t[d] === n || !fits(p, t, t.x, t.y, d === 'w' ? n : t.w, d === 'h' ? n : t.h)) return;
+      t[d] = n; renderKeys(); changed(); return;
+    }
     n = Math.max(1, Math.min(d === 'w' ? own().columns : 6, n));
     if (t[d] === n) return;
     t[d] = n; renderKeys(); changed();
@@ -635,6 +800,31 @@
   $('kgrid').addEventListener('pointerdown', (e) => { if (!e.target.classList.contains('rz')) return; e.preventDefault(); const t = cur(); rz = { x: e.clientX, y: e.clientY, w: t.w, h: t.h, c: cell.slice() }; });
   window.addEventListener('pointermove', (e) => { if (!rz || !cur()) return; size(cur(), 'w', rz.w + Math.round((e.clientX - rz.x) / rz.c[0])); size(cur(), 'h', rz.h + Math.round((e.clientY - rz.y) / rz.c[1])); });
   window.addEventListener('pointerup', () => { rz = null; });
+  let mv = null;
+  $('kgrid').addEventListener('pointerdown', (e) => {
+    const p = own(), el = e.target.closest('.kk[data-i]');
+    if (!p || !p.free || !el || e.target.classList.contains('rz') || e.button > 0) return;
+    mv = { p, t: p.tiles[+el.dataset.i], el, x0: e.clientX, y0: e.clientY, moved: false, ok: false, at: null };
+    el.setPointerCapture(e.pointerId);
+  });
+  $('kgrid').addEventListener('pointermove', (e) => {
+    if (!mv) return;
+    if (!mv.moved && Math.hypot(e.clientX - mv.x0, e.clientY - mv.y0) < 6) return;
+    const { p, t, el } = mv, cl = (v, n) => Math.max(0, Math.min(n, v));
+    const x = t.x + Math.round((e.clientX - mv.x0) / cell[0]), y = t.y + Math.round((e.clientY - mv.y0) / cell[1]);
+    mv.moved = true; mv.at = [x, y]; mv.ok = fits(p, t, x, y, t.w, t.h);
+    el.classList.add('moving'); el.classList.toggle('bad', !mv.ok);
+    el.style.gridColumn = (cl(x, p.columns - t.w) + 1) + ' / span ' + t.w; el.style.gridRow = (cl(y, p.rows - t.h) + 1) + ' / span ' + t.h;
+  });
+  const drop = () => {
+    if (!mv) return;
+    const m = mv; mv = null;
+    if (!m.moved) return;
+    if (m.ok) { m.t.x = m.at[0]; m.t.y = m.at[1]; changed(); }
+    sel = m.t.id; renderKeys();
+  };
+  $('kgrid').addEventListener('pointerup', drop);
+  $('kgrid').addEventListener('pointercancel', () => { mv = null; renderKeys(); });
   window.addEventListener('resize', () => { if (draft) renderKeys(); });
   $('kStat').addEventListener('change', () => { cur().stat = $('kStat').value; renderKeys(); changed(); });
   $('kText').addEventListener('input', () => { cur().text = $('kText').value; renderKeys(); changed(); });
@@ -678,11 +868,66 @@
   $('kgrid').addEventListener('dragend', () => { dragI = -1; renderKeys(); });
 
   $('kLabel').addEventListener('input', () => { cur().label = $('kLabel').value; renderKeys(); changed(); });
+  $('kShow').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-sh]'), k = cur(); if (!b || b.disabled) return;
+    const eff = k.show && k.show.length ? k.show : ['icon'].concat(draft.look.names ? ['label'] : []);
+    const want = ['icon', 'label', 'keys'].filter((x) => x === b.dataset.sh ? !eff.includes(x) : eff.includes(x));
+    if (!want.length) return; // it shows something
+    k.show = want; renderKeys(); changed();
+  });
+  $('kShape').addEventListener('change', () => { const k = cur(); if ($('kShape').value) k.shape = $('kShape').value; else delete k.shape; renderKeys(); changed(); });
+  $('kFill').addEventListener('change', () => { const k = cur(); if ($('kFill').checked) { k.fill = true; if (!k.color) k.color = draft.look.accent; } else delete k.fill; renderKeys(); changed(); });
+  // the keys: written, or recorded from this keyboard. The label follows them until the person writes their own
+  function setKeys(k, text) {
+    const a = k.action, was = a.keys ? kbText(kbNorm(a.keys)) : '', n = kbNorm(text);
+    a.keys = text;
+    if (n && (!k.label || k.label === 'New key' || k.label === 'Keys' || k.label === was)) k.label = kbText(n);
+    if (n && n.includes(' ')) delete a.hold;
+  }
+  $('kKeys').addEventListener('input', () => { setKeys(cur(), $('kKeys').value); renderKeys(); changed(); });
+  $('kKeys').addEventListener('change', () => { const k = cur(), n = kbNorm($('kKeys').value); if (n) { k.action.keys = n; $('kKeys').value = n; renderKeys(); changed(); } });
+  $('kHold').addEventListener('change', () => { const a = cur().action; if ($('kHold').checked) a.hold = true; else delete a.hold; changed(); });
+  let rec = null;
+  const CODE = { Enter: 'enter', NumpadEnter: 'enter', Tab: 'tab', Space: 'space', Escape: 'esc', Backspace: 'backspace', Delete: 'delete', Home: 'home', End: 'end', PageUp: 'pageup', PageDown: 'pagedown',
+    ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Insert: 'insert', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Backslash: '\\', Semicolon: ';',
+    Quote: "'", Comma: ',', Period: '.', Slash: '/', Backquote: '`' };
+  const MODKEY = { Control: 'ctrl', Alt: 'alt', Shift: 'shift', Meta: 'cmd' };
+  const recMods = (e) => [e.ctrlKey && 'ctrl', e.altKey && 'alt', e.shiftKey && 'shift', e.metaKey && 'cmd'].filter(Boolean);
+  function recKey(e) {
+    e.preventDefault(); e.stopPropagation();
+    if (MODKEY[e.key]) { rec.alone = recMods(e); return; } // a modifier: a chord of its own if it is let go with nothing else
+    rec.alone = null;
+    const ch = e.key.length === 1 ? e.key.toLowerCase() : '', key = /^[a-z0-9]$/.test(ch) ? ch : /^F([1-9]|1[0-9]|20)$/.test(e.code) ? e.code.toLowerCase() : CODE[e.code];
+    if (!key) return;
+    rec.steps.push(recMods(e).concat(key).join('+')); recShow();
+  }
+  function recUp(e) {
+    if (MODKEY[e.key] && rec.alone && rec.alone.length) { rec.steps.push(rec.alone.join('+')); rec.alone = null; recShow(); }
+  }
+  function recShow() {
+    clearTimeout(rec.t); rec.t = setTimeout(recStop, 2500); // done when nothing is pressed for a moment
+    if (rec.steps.length > 16) rec.steps.length = 16;
+    const text = rec.steps.join(' ');
+    $('kKeys').value = text; setKeys(cur(), text); renderKeys(); changed();
+    $('kKeysN').textContent = 'Recording… ' + (text ? kbText(kbNorm(text)) : 'press the keys now');
+  }
+  function recStop() {
+    if (!rec) return;
+    clearTimeout(rec.t); window.removeEventListener('keydown', recKey, true); window.removeEventListener('keyup', recUp, true);
+    rec = null; $('kRec').textContent = 'Record'; renderEdit();
+  }
+  $('kRec').addEventListener('click', () => {
+    if (rec) { recStop(); return; }
+    rec = { steps: [], alone: null, t: 0 }; $('kRec').textContent = 'Stop'; $('kRec').blur();
+    window.addEventListener('keydown', recKey, true); window.addEventListener('keyup', recUp, true);
+    recShow();
+  });
   $('kType').addEventListener('change', () => {
     const k = cur(), t = $('kType').value;
     k.action = { type: t };
     if (t === 'open') k.action.path = '~';
     if (t === 'media') media(k, 'play');
+    if (t === 'keys') { k.action.keys = ''; if (!k.label || k.label === 'New key') k.label = 'Keys'; if (k.icon === 'star') k.icon = 'keyboard'; if (!k.show) k.show = ['keys']; }
     if (t === 'page') { const p = draft.pages.find((x) => x.id !== page && x.enabled) || draft.pages.find((x) => x.id !== page); k.action.page = p.id; if (!k.label || k.label === 'New key') k.label = p.title; if (k.icon === 'star') k.icon = 'layout' in ICONS ? 'layout' : 'external-link'; }
     if (t === 'chrome' && (!k.label || k.label === 'New key')) k.label = 'Browser';
     if (t === 'vscode' && (!k.label || k.label === 'New key')) k.label = 'VS Code';
@@ -700,7 +945,11 @@
   $('kPath').addEventListener('input', () => { cur().action.path = $('kPath').value; changed(); });
   $('kPick').addEventListener('click', async () => { const p = await call('chooseFile'); if (p) { cur().action.path = p; $('kPath').value = p; changed(); } });
   $('kCmd').addEventListener('input', () => { cur().action.command = $('kCmd').value; changed(); });
-  $('kColors').addEventListener('click', (e) => { const i = e.target.closest('[data-c]'); if (!i) return; if (i.dataset.c) cur().color = i.dataset.c; else delete cur().color; renderKeys(); changed(); });
+  $('kColors').addEventListener('click', (e) => {
+    const i = e.target.closest('[data-c]'), k = cur(); if (!i) return;
+    if (i.dataset.c) k.color = i.dataset.c; else if (!own() || k.type === 'key') k.color = draft.look.accent; else delete k.color; // a key always has a colour
+    renderKeys(); changed();
+  });
   $('kColors').addEventListener('input', (e) => { if (e.target.id === 'kColor') { cur().color = e.target.value; const g = $('kgrid').querySelector('.sel'); if (g) g.style.setProperty('--kl', tint(e.target.value).lit); changed(); } });
   $('kColors').addEventListener('change', (e) => { if (e.target.id === 'kColor') renderKeys(); });
   $('kIconQ').addEventListener('input', renderIcons);
@@ -718,7 +967,9 @@
   });
   $('kDup').addEventListener('click', () => {
     const ks = list(), i = ks.findIndex((k) => k.id === sel); if (ks.length >= 48) return;
-    const c = clone(ks[i]); c.id = newId('k'); ks.splice(i + 1, 0, c); sel = c.id; renderKeys(); changed();
+    const c = clone(ks[i]), p = own(); c.id = newId('k');
+    if (p && p.free && !placeNew(p, c)) { $('msg').textContent = 'No room left on this page for a copy'; return; }
+    ks.splice(i + 1, 0, c); sel = c.id; renderKeys(); changed();
   });
 
   const bind = (id, f) => $(id).addEventListener($(id).type === 'checkbox' ? 'change' : 'input', () => { f($(id)); changed(); });
@@ -749,12 +1000,13 @@
   async function save() {
     if (!dirty()) return;
     // a key whose app was never chosen cannot be kept: say so instead of losing it quietly
-    const wrong = (k) => { const a = k.action; return !!a && ((a.type === 'app' && !a.bundle && !a.app) || (a.type === 'open' && !a.path) || (a.type === 'command' && !a.command) || (a.type === 'page' && !pg(a.page))); };
+    const wrong = (k) => { const a = k.action; return !!a && ((a.type === 'app' && !a.bundle && !a.app) || (a.type === 'open' && !a.path) || (a.type === 'command' && !a.command) || (a.type === 'page' && !pg(a.page)) || (a.type === 'keys' && !kbNorm(a.keys))); };
     for (const [id, ks] of [['shortcuts', draft.shortcuts.keys], ...draft.pages.filter((p) => p.custom).map((p) => [p.id, p.tiles])]) {
       const bad = ks.find(wrong); if (!bad) continue;
       open(null, id); sel = bad.id; renderKeys(); $('kedit').scrollIntoView({ block: 'nearest' });
-      $('msg').textContent = '“' + (bad.label || 'A key') + '” needs ' + (bad.action.type === 'page' ? 'a page to go to' : 'an app, a path or a command'); return;
+      $('msg').textContent = '“' + (bad.label || 'A key') + '” needs ' + (bad.action.type === 'page' ? 'a page to go to' : bad.action.type === 'keys' ? 'keys to press, like mod+shift+p' : 'an app, a path or a command'); return;
     }
+    for (const k of draft.shortcuts.keys.concat(...draft.pages.filter((p) => p.custom).map((p) => p.tiles))) if (k.action && k.action.type === 'keys') k.action.keys = kbNorm(k.action.keys);
     try {
       saved = JSON.parse(await call('saveConfig', JSON.stringify(draft)));
       draft = clone(saved);

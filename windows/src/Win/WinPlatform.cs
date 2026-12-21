@@ -20,6 +20,7 @@ public sealed class WinPlatform : IPlatform
     Pickers? pickers;
     Customise? customise;
     readonly DnsSd dnssd = new();
+    readonly KeyPresser keys = new();
 
     public string Os => "windows";
     public string Kind => "PC";
@@ -74,6 +75,8 @@ public sealed class WinPlatform : IPlatform
     }
 
     public void PhonesChanged() { } // the clipboard is followed by Windows' own messages, phone or no phone
+    public void HoldKey(string id, string binding, bool down) => keys.Hold(id, binding, down);
+    public void ReleaseKeys() => keys.ReleaseAll();
     public void PageOpened() => pickers?.Refresh();
 
     public bool Act(string kind, int n)
@@ -114,6 +117,9 @@ public sealed class WinPlatform : IPlatform
                     Process.Start(si)?.Dispose();
                 }
                 catch (Exception e) { Log.W($"shortcut {id}: {e.Message}"); }
+                break;
+            case "keys":
+                if (J.S(a!["keys"]) is string b) keys.Press(b);
                 break;
             case "chrome": pickers?.TapChrome(); break;
             case "vscode": pickers?.TapVSCode(); break;

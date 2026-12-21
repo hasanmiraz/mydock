@@ -86,6 +86,8 @@ sealed class DevPlatform : IPlatform
     public void PhonesChanged() => Log.W($"dev: phones {app!.Phones}");
     public void PageOpened() => Log.W("dev: a page opened");
     public void RunKey(JsonObject key) => Log.W("dev: run " + J.Str(key));
+    public void HoldKey(string id, string keys, bool down) => Log.W($"dev: hold {id} {keys} {(down ? "down" : "up")}");
+    public void ReleaseKeys() => Log.W("dev: release keys");
     public bool Act(string kind, int n) { Log.W($"dev: act {kind} {n}"); return true; }
     public string? KeyIcon(string? b, string? a, string? p) => null;
     public Task<JsonNode?> ListApps() => Task.FromResult<JsonNode?>(new JsonArray());

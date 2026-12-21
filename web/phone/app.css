@@ -51,6 +51,25 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .key .k-hold { position: absolute; top: 11px; right: 18px; width: 3px; height: 3px; border-radius: 2px; background: var(--dim); box-shadow: 5px 0 0 var(--dim), -5px 0 0 var(--dim); }
 .key.ran::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 3px var(--lit); animation: ran .6s forwards; }
 @keyframes ran { 40% { opacity: 1; } to { opacity: 0; } }
+/* what a key shows, when the person chose (.sh): its icon, its name (.sh-label, whatever look.names says), the keys it presses */
+.key.sh .k-label { display: none; }
+.key.sh-label .k-label { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; overflow-wrap: anywhere; text-align: center; }
+.key .k-keys { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; max-width: 100%; padding: 0 4px; box-sizing: border-box; overflow: hidden; }
+.key .k-keys kbd { font: 600 clamp(10px, 15cqmin, 26px)/1.1 system-ui, Roboto, "Segoe UI", sans-serif; color: var(--hi); white-space: nowrap; letter-spacing: .02em;
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.key.sh-icon .k-keys kbd, .key.sh-label .k-keys kbd { font-size: clamp(10px, 10cqmin, 17px); color: var(--mut); }
+.key.sh-icon.sh-label .k-pic, .key.sh-icon.sh-keys .k-pic { width: clamp(22px, 40cqmin, 90px); height: clamp(22px, 40cqmin, 90px); }
+/* shapes */
+.key.s-square { border-radius: 4px; }
+.key.s-round { border-radius: 999px; }
+.key.s-cap { border-radius: 10px; box-shadow: inset 0 -5px 0 rgba(0,0,0,.38); }
+.key.s-cap.down { box-shadow: inset 0 -2px 0 rgba(0,0,0,.38); }
+.key.s-cap .k-in { bottom: 5px; }
+.key.s-hex { border-radius: 0; clip-path: polygon(22% 0, 78% 0, 100% 50%, 78% 100%, 22% 100%, 0 50%); }
+/* filled with its own colour */
+.key.fill { background: var(--kc); }
+.key.fill.down { background: var(--kc); filter: brightness(.82); }
+.key.fill .k-pic, .key.fill .k-label, .key.fill .k-keys kbd { color: var(--kci); }
 #keys .empty { grid-column: 1 / -1; align-self: center; text-align: center; color: var(--mut); }
 
 /* the Mac is offline */

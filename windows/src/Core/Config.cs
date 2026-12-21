@@ -44,7 +44,8 @@ public sealed class Config
     readonly string file = K.P("config.json");
 
     public static readonly string[] PageIds = ["shortcuts", "apps", "clipboard", "media"];
-    static readonly HashSet<string> actionTypes = ["app", "open", "command", "chrome", "vscode", "page", "media"];
+    static readonly HashSet<string> actionTypes = ["app", "open", "command", "chrome", "vscode", "page", "media", "keys"];
+    static readonly string[] shows = ["icon", "label", "keys"], shapes = ["square", "round", "cap", "hex"];
     static readonly HashSet<string> tileTypes = ["key", "clock", "weather", "stat", "media", "volume", "clipboard", "apps", "note", "space"];
     static readonly HashSet<string> keyOnly = ["key"];
 
@@ -132,8 +133,9 @@ public sealed class Config
     }
     static string NewId(string prefix) => prefix + Util.ShortHash(Guid.NewGuid().ToString());
 
-    /// Keys (the Shortcuts page) or tiles (the person's own pages: keys too, and live widgets, each with a size).
-    static JsonArray CleanTiles(JsonNode? v, int most, HashSet<string> only, int columns, HashSet<string> seen)
+    /// Keys (the Shortcuts page) or tiles (the person's own pages: keys too, and live widgets, each with a size; on a page with
+    /// free placement each also has its place, x and y, and stays inside the page's columns and rows).
+    static JsonArray CleanTiles(JsonNode? v, int most, HashSet<string> only, int columns, HashSet<string> seen, int rows = 6, bool free = false)
     {
         var o = new JsonArray();
         bool plain = only == keyOnly;
@@ -147,6 +149,10 @@ public sealed class Config
                 if (CleanAction(k["action"]) is not JsonObject act) continue;
                 t = new JsonObject { ["label"] = Cut(J.S(k["label"]) ?? "", 40), ["icon"] = Cut(J.S(k["icon"]) ?? "square", 40), ["color"] = CleanColor(k["color"]) ?? "#7f8ea3", ["action"] = act };
                 if (J.B(k["symbol"]) == true) t["symbol"] = true; // the symbol instead of the app's icon
+                // what the key shows (absent: its icon, and its name when look.names), its shape, and whether its colour fills it
+                if (Strs(k["show"]) is List<string> sh && shows.Where(sh.Contains).ToList() is { Count: > 0 } s) t["show"] = Arr(s);
+                if (One(k["shape"], shapes, "") is { Length: > 0 } shape) t["shape"] = shape;
+                if (J.B(k["fill"]) == true) t["fill"] = true;
             }
             else
             {
@@ -159,7 +165,12 @@ public sealed class Config
                     if (One(k["size"], ["small", "large"], "") is { Length: > 0 } z) t["size"] = z;
                 }
             }
-            if (!plain) { t["type"] = type; t["w"] = Num(k["w"], 1, columns, 1); t["h"] = Num(k["h"], 1, 6, 1); }
+            if (!plain && free)
+            {
+                int x = Num(k["x"], 0, columns - 1, 0), y = Num(k["y"], 0, rows - 1, 0);
+                t["type"] = type; t["x"] = x; t["y"] = y; t["w"] = Num(k["w"], 1, columns - x, 1); t["h"] = Num(k["h"], 1, rows - y, 1);
+            }
+            else if (!plain) { t["type"] = type; t["w"] = Num(k["w"], 1, columns, 1); t["h"] = Num(k["h"], 1, 6, 1); }
             var id = CleanId(k["id"]);
             if (id.Length == 0 || seen.Contains(id)) id = NewId("k");
             seen.Add(id);
@@ -187,6 +198,11 @@ public sealed class Config
                 act["page"] = p;
                 break;
             case "media": act["media"] = One(a["media"], ["play", "next", "prev", "up", "down", "mute"], "play"); break; // the phone sends the Media page's own action
+            case "keys": // keys pressed on the computer (KeyBinding); held while the phone's key is held: one chord only
+                if (KeyBinding.Normalise(J.S(a["keys"])) is not string keys) return null;
+                act["keys"] = keys;
+                if (J.B(a["hold"]) == true && !keys.Contains(' ')) act["hold"] = true;
+                break;
         }
         return act;
     }
@@ -218,12 +234,15 @@ public sealed class Config
                 own++;
                 if (id.Length == 0 || ids.Contains(id)) id = NewId("p");
                 ids.Add(id);
-                int cols = Num(g["columns"], 1, 8, 4);
-                pages.Add(new JsonObject
+                bool free = J.B(g["free"]) == true; // tiles where the person put them, on a finer grid
+                int cols = Num(g["columns"], 1, free ? 24 : 8, 4), rows = Num(g["rows"], 1, free ? 16 : 6, 3);
+                var pg = new JsonObject
                 {
-                    ["id"] = id, ["title"] = name.Length == 0 ? "My page" : name, ["enabled"] = on, ["custom"] = true, ["columns"] = cols, ["rows"] = Num(g["rows"], 1, 6, 3),
-                    ["tiles"] = CleanTiles(g["tiles"], 48, tileTypes, cols, seen),
-                });
+                    ["id"] = id, ["title"] = name.Length == 0 ? "My page" : name, ["enabled"] = on, ["custom"] = true, ["columns"] = cols, ["rows"] = rows,
+                    ["tiles"] = CleanTiles(g["tiles"], 48, tileTypes, cols, seen, rows, free),
+                };
+                if (free) pg["free"] = true;
+                pages.Add(pg);
             }
         }
         foreach (var id in PageIds) if (!ids.Contains(id)) pages.Add(new JsonObject { ["id"] = id, ["title"] = titles[id], ["enabled"] = true });

@@ -1,6 +1,7 @@
 <style>
   /* the person's own pages: a grid of keys and live tiles */
   .cp .grid { height: 100%; box-sizing: border-box; display: grid; gap: 8px; grid-auto-flow: row dense; }
+  .cp .grid.free { gap: 6px; } /* the person's own places, often many small ones */
   .cp .none { grid-column: 1 / -1; align-self: center; text-align: center; color: var(--mut); }
   /* a tile draws in the accent unless the person gave it a colour: --k fills, --kl is that colour light enough for marks, --ki reads on it */
   .tile { --k: var(--acc); --kl: var(--lit); --ki: var(--ink); position: relative; min-width: 0; min-height: 0; border-radius: var(--r); overflow: hidden; container-type: size; color: var(--tx); background: var(--s1); }
@@ -185,6 +186,16 @@
   }
   // as many columns as the person chose; fewer on an upright phone, so the tiles keep a good shape
   function fit(p) {
+    if (p.page.free) { // where the person put them, as they are on any screen
+      const C = p.page.columns || 12, R = p.page.rows || 4, sig = 'free' + C + 'x' + R;
+      if (sig === p.fit) return;
+      p.fit = sig;
+      p.grid.classList.add('free');
+      p.grid.style.gridTemplate = 'repeat(' + R + ', minmax(0, 1fr)) / repeat(' + C + ', minmax(0, 1fr))';
+      for (const x of p.grid.children) if (x._t) { const t = x._t; x.style.gridColumn = ((t.x || 0) + 1) + ' / span ' + (t.w || 1); x.style.gridRow = ((t.y || 0) + 1) + ' / span ' + (t.h || 1); }
+      return;
+    }
+    p.grid.classList.remove('free');
     const cs = getComputedStyle(p.sec), w = p.sec.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), h = p.sec.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
     const C = p.page.columns || 4, R = p.page.rows || 3, need = (c) => Math.max(pack(p.page.tiles, c), Math.ceil(C * R / c));
     let cols = C;
@@ -233,7 +244,7 @@
         p = { sec, grid: sec.firstChild, tiles: [], wants: new Set(), vis: false };
         sec._p = p; pages.set(page.id, p); wire(sec); io.observe(sec);
       }
-      const sig = JSON.stringify([page.columns, page.rows, page.tiles]);
+      const sig = JSON.stringify([page.columns, page.rows, page.free, page.tiles]);
       if (sig !== p.sig) { p.sig = sig; p.page = page; build(p); }
     }
     for (const [id, p] of pages) if (!ids.has(id)) { io.unobserve(p.sec); pages.delete(id); }

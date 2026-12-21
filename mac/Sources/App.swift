@@ -9,11 +9,19 @@ import ServiceManagement
 final class Shortcuts {
     let config: Config
     let pick: Pickers
+    let presser = KeyPresser()
     init(config: Config, pick: Pickers) { self.config = config; self.pick = pick }
 
-    func run(_ id: String) {
+    /// down: nil = a tap; true / false = a "keys" key that holds, pressed or let go on the phone
+    func run(_ id: String, down: Bool? = nil) {
+        if down == false { presser.release(id); return } // letting go is always allowed
         guard let k = config.key(id), let a = k["action"] as? [String: Any], let t = a["type"] as? String else { log("shortcut \(id): not found"); return }
         if macLocked() { log("shortcut \(id): refused, the Mac is locked"); return }
+        if t == "keys", let b = a["keys"] as? String {
+            if down == true { if a["hold"] as? Bool == true { presser.hold(id, b, down: true) } } else { presser.press(b) }
+            return
+        }
+        if down != nil { return }
         switch t {
         case "app":
             if let b = a["bundle"] as? String, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: b) { openApp(url) }
@@ -127,6 +135,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let was = self.phones
             self.phones = n
             if n > 0 && was == 0 { self.pick.refresh() }
+            if n == 0 { self.keys.presser.releaseAll() } // no phone page left to let go of a held key
             self.updateNotes()
         }
         config.onChange = { [unowned self] in
@@ -201,7 +210,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             guard r.method == "POST" else { c.fail(405, "POST only"); return }
             let n = r.qi("n") ?? 0
             switch p {
-            case "/api/press": keys.run(r.q("k") ?? "")
+            case "/api/press": keys.run(r.q("k") ?? "", down: r.q("d").map { $0 == "1" })
             case "/api/act/apps": apps.act(n)
             case "/api/act/clip": clip.act(n)
             case "/api/act/pick": pick.act(n)
