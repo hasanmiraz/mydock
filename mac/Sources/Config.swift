@@ -10,8 +10,10 @@ final class Config {
     let file = supportDir + "/config.json"
 
     static let pageIds = ["shortcuts", "apps", "clipboard", "media"]
-    static let actionTypes: Set<String> = ["app", "open", "command", "chrome", "vscode", "page", "media"]
-    static let tileTypes: Set<String> = ["key", "clock", "weather", "stat", "media", "volume", "clipboard", "apps", "note", "space"]
+    static let actionTypes: Set<String> = ["app", "open", "command", "chrome", "vscode", "page", "media", "obs"]
+    static let tileTypes: Set<String> = ["key", "clock", "weather", "stat", "media", "volume", "clipboard", "apps", "note", "space",
+                                          "obs", "obs-rec", "obs-scenes", "obs-audio"]
+    static let obsDoes = ["record", "pause", "chapter", "stream", "replay", "scene", "mute"]
 
     init() {
         if !fm.fileExists(atPath: file), let d = fm.contents(atPath: resDir + "/defaults.json") {
@@ -54,6 +56,10 @@ final class Config {
     // on the Running apps page, or on a page of the person's own
     var weatherOn: Bool { (apps["weather"] as? Bool) ?? true || tiles.contains { $0["type"] as? String == "weather" } }
     var statsOn: Bool { (apps["stats"] as? Bool) ?? true || tiles.contains { $0["type"] as? String == "stat" } }
+    /// a tile or key needs OBS (Obs.swift connects to it only then)
+    var obsUsed: Bool {
+        (keys + tiles).contains { (($0["type"] as? String) ?? "").hasPrefix("obs") || ($0["action"] as? [String: Any])?["type"] as? String == "obs" }
+    }
     var notificationsOn: Bool { (phone["notifications"] as? Bool) ?? true }
     var wirelessOn: Bool { ((data["wireless"] as? [String: Any])?["on"] as? Bool) ?? false }
     func pageOn(_ id: String) -> Bool {
@@ -109,6 +115,13 @@ final class Config {
         case "command": if act["command"] == nil { return nil }
         case "page": let p = cleanId(a["page"]); if p.isEmpty { return nil }; act["page"] = p // the phone moves to that page itself
         case "media": act["media"] = one(a["media"], ["play", "next", "prev", "up", "down", "mute"], "play") // the phone sends the Media page's own action
+        case "obs": // OBS Studio: a scene to switch to or an audio input to mute, by its name in OBS
+            let o = one(a["obs"], obsDoes, "record")
+            act["obs"] = o
+            if o == "scene" || o == "mute" {
+                guard let t = a["target"] as? String, !t.isEmpty else { return nil }
+                act["target"] = String(t.prefix(200))
+            }
         default: break
         }
         return act

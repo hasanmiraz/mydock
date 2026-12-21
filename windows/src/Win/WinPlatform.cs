@@ -25,7 +25,7 @@ public sealed class WinPlatform : IPlatform
     public string Kind => "PC";
     public string FilesApp => "Explorer";
     // no "ax" (Windows asks no permission to control other apps) and no "notifications" (not mirrored on Windows yet)
-    public string[] Features => ["chromeProfiles", "vscode", "media", "usb", "wifi"];
+    public string[] Features => ["chromeProfiles", "vscode", "media", "usb", "wifi", "obs"];
     public string ComputerName => Environment.MachineName;
     public bool Locked => lockWatch?.Locked ?? false;
     public IAdvertiser? Advertiser => dnssd;
@@ -45,6 +45,7 @@ public sealed class WinPlatform : IPlatform
         media = new Media(app.Hub);
         media.Start();
         app.OnWirelessChanged = () => customise?.WirelessChanged();
+        app.OnObsChanged = () => customise?.ObsChanged();
         Main.Background(() => Catalog.All()); // the Start menu's list, ready for keys and Customise
     }
 

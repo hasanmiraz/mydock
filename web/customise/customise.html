@@ -137,6 +137,7 @@
   <a data-sec="look">Look</a>
   <a data-sec="phone">Phone</a>
   <a data-sec="wifi" data-feat="wifi">Wi‑Fi</a>
+  <a data-sec="obs" data-feat="obs">OBS</a>
   <div class="grow"></div>
   <div class="st"><div><i id="stPhone"></i><span id="stPhoneT">…</span></div><div data-feat="ax"><i id="stAx"></i><span id="stAxT">…</span></div><div id="stVer"></div></div>
   <div id="navPages"></div>
@@ -159,6 +160,7 @@
     <div class="card">
       <div class="row"><span class="lb">Empty page<small>Fill it with your own keys and live tiles</small></span><button class="btn" data-new="empty">Add</button></div>
       <div class="row"><span class="lb">At a glance<small>Clock, weather, usage, what is playing and your last copies, ready to change</small></span><button class="btn" data-new="glance">Add</button></div>
+      <div class="row" data-feat="obs"><span class="lb">OBS<small>What OBS Studio is recording, with recording, scenes and audio controls</small></span><button class="btn" data-new="obs">Add</button></div>
     </div>
     <p class="sub" id="pgFull" style="margin-top:10px" hidden>12 pages of your own is the most.</p>
   </section>
@@ -186,12 +188,18 @@
           <option value="media" data-feat="media">Plays, pauses or changes the volume</option>
           <option value="chrome" data-feat="chromeProfiles">Chrome profile picker</option>
           <option value="vscode" data-feat="vscode">VS Code (new Claude Code session)</option>
+          <option value="obs" data-feat="obs">Controls OBS</option>
         </select></div>
       <div class="row" id="rApp"><span class="lb">App</span><div><input type="text" id="kAppQ" placeholder="Search apps…" style="width:100%"><div class="apps" id="appList"></div></div></div>
       <div class="row" id="rPath"><span class="lb">File, folder or link</span><div style="display:flex;gap:6px"><input type="text" id="kPath" style="flex:1" placeholder="~/Documents or https://…"><button class="btn" id="kPick">Choose…</button></div></div>
       <div class="row" id="rCmd"><span class="lb">Command</span><div><textarea id="kCmd" spellcheck="false" placeholder="open -a Safari"></textarea><small id="kCmdNote">Runs with /bin/sh in your home folder.</small></div></div>
       <div class="row" id="rPage"><span class="lb">Page</span><select id="kPage"></select></div>
       <div class="row" id="rMedia"><span class="lb">Player</span><select id="kMedia"><option value="play">Play or pause</option><option value="next">Next</option><option value="prev">Previous</option><option value="up">Volume up</option><option value="down">Volume down</option><option value="mute">Mute</option></select></div>
+      <div class="row" id="rObs"><span class="lb">OBS</span><select id="kObs"><option value="record">Start or stop recording</option><option value="pause">Pause or resume recording</option>
+        <option value="chapter">Add a chapter marker</option><option value="stream">Start or stop streaming</option><option value="replay">Save the replay buffer</option>
+        <option value="scene">Switch to a scene</option><option value="mute">Mute or unmute an audio input</option></select></div>
+      <div class="row" id="rTarget"><span class="lb" id="kTargetL">Scene</span><div><input type="text" id="kTarget" list="obsNames" maxlength="200" style="width:100%" placeholder="Its name in OBS"><datalist id="obsNames"></datalist>
+        <small id="kTargetN">Stopping a recording or a stream takes a one-second hold on the phone.</small></div></div>
       <div class="row" id="rColor"><span class="lb">Colour</span><div class="colors" id="kColors"></div></div>
       <div class="row" id="rPic"><span class="lb">Picture</span><div><select id="kPic"><option value="app">The app’s own icon</option><option value="symbol">A symbol</option></select></div></div>
       <div class="row" style="align-items:flex-start" id="rSym"><span class="lb">Symbol</span><div><input type="text" id="kIconQ" placeholder="Search icons…" style="width:100%"><div class="icons" id="kIcons"></div></div></div>
@@ -266,6 +274,19 @@
     </div>
   </section>
 
+  <section data-sec="obs" hidden>
+    <h2>OBS</h2>
+    <p class="sub">See what OBS Studio is recording on the phone, and control it. MyDock talks to OBS through OBS’s own WebSocket server, on this <span class="hk">Mac</span> only, and only while a page has an OBS tile or key.</p>
+    <div class="card">
+      <div class="row"><span class="lb">Status<small id="oSt">…</small></span></div>
+      <div class="row"><label for="oPort">Port<small>OBS: Tools → WebSocket Server Settings (4455 unless you changed it)</small></label><input type="number" id="oPort" min="1" max="65535"></div>
+      <div class="row"><label for="oPw" class="lb">Password<small id="oPwT">The server password from the same window, if it has one. Kept on this <span class="hk">Mac</span>, never sent to the phone</small></label>
+        <input type="password" id="oPw" autocomplete="off" maxlength="200" style="width:170px"><button class="btn pri" id="oSet">Set</button></div>
+      <div class="row"><label for="oCtl">Phones can control OBS<small>Start and stop recording, switch scenes, mute. Off: phones only watch</small></label><div class="sw"><input type="checkbox" id="oCtl"><span></span></div></div>
+    </div>
+    <p class="sub" style="margin-top:12px">The picture is made by OBS itself, up to 5 a second. It gets smaller and slower by itself whenever OBS drops or lags frames, so watching never costs the recording a frame. Stopping a recording or a stream takes a one-second hold on the phone.</p>
+  </section>
+
   <section data-sec="wifi" hidden>
     <h2>Wi‑Fi</h2>
     <p class="sub">Use the phone without the cable, on the same Wi‑Fi as this <span class="hk">Mac</span>. The link is encrypted, and a phone needs the password once to pair.</p>
@@ -325,7 +346,10 @@
   // what can go on a page of one's own: [name, icon, width, height, host feature it needs]
   const TILES = { key: ['Key', 'plus', 1, 1], clock: ['Clock', 'clock', 2, 1], weather: ['Weather', 'cloud-sun', 2, 1], stat: ['Usage', 'chart-column', 1, 1],
     media: ['Now playing', 'music', 2, 1, 'media'], volume: ['Volume', 'volume-2', 2, 1, 'media'], clipboard: ['Last copies', 'scroll-text', 2, 2],
-    apps: ['Open apps', 'app-window', 2, 1], note: ['Note', 'type', 2, 1], space: ['Empty space', 'square', 1, 1] };
+    apps: ['Open apps', 'app-window', 2, 1], note: ['Note', 'type', 2, 1], space: ['Empty space', 'square', 1, 1],
+    obs: ['OBS picture', 'video', 3, 2, 'obs'], 'obs-rec': ['OBS recording', 'circle-dot', 1, 2, 'obs'], 'obs-scenes': ['OBS scenes', 'clapperboard', 2, 1, 'obs'], 'obs-audio': ['OBS audio', 'mic', 2, 1, 'obs'] };
+  // what an OBS key does: its label and symbol until the person sets their own
+  const OBS_DO = { record: ['Record', 'circle-dot'], pause: ['Pause', 'pause'], chapter: ['Chapter', 'flag'], stream: ['Stream', 'radio-tower'], replay: ['Save replay', 'clapperboard'], scene: ['Scene', 'monitor'], mute: ['Mute', 'mic-off'] };
   // the accents on offer; any other colour can be picked too
   const ACCENTS = [['Tangerine', '#ff8a3d'], ['Coral', '#f9776a'], ['Rose', '#f47bb4'], ['Iris', '#9b8cff'], ['Sky', '#5fa8ff'], ['Lagoon', '#35c2d6'], ['Fern', '#62c96b'], ['Lime', '#c3dd4a'], ['Sun', '#ffcf4a'], ['Sand', '#d8c3a5'], ['Chalk', '#f2ede4']];
   const STATS = { cpu: 'CPU', gpu: 'GPU', mem: 'Memory', net: 'Network' };
@@ -455,7 +479,7 @@
   }
   function appName(bundle) { const a = apps && apps.find((x) => x.bundle === bundle); return a ? a.name : bundle; }
 
-  function tileName(t) { return t.type === 'stat' ? STATS[t.stat] : t.type === 'note' ? (t.text || 'Note') : TILES[t.type][0]; }
+  function tileName(t) { return t.type === 'stat' ? STATS[t.stat] : t.type === 'note' ? (t.text || 'Note') : (TILES[t.type] || TILES.space)[0]; }
   const pic = (name) => '<i class="pic">' + icon(name) + '</i>';
   // a symbol for an app that may have no icon of its own
   const ANY = ['rocket', 'zap', 'compass', 'leaf', 'flame', 'target', 'package', 'puzzle', 'globe', 'flower-2', 'gamepad-2', 'coffee', 'sprout', 'umbrella', 'palette', 'lightbulb'];
@@ -525,12 +549,20 @@
     if (k.type === 'note') { if (document.activeElement !== $('kText')) $('kText').value = k.text || ''; $('kNoteZ').value = k.size || ''; }
     if (!wd) { if (document.activeElement !== $('kLabel')) $('kLabel').value = k.label; $('kType').value = t; }
     $('rApp').hidden = t !== 'app'; $('rPath').hidden = t !== 'open'; $('rCmd').hidden = t !== 'command'; $('rPage').hidden = t !== 'page'; $('rMedia').hidden = t !== 'media';
+    $('rObs').hidden = t !== 'obs'; $('rTarget').hidden = t !== 'obs' || (a.obs !== 'scene' && a.obs !== 'mute');
+    if (t === 'obs') {
+      $('kObs').value = a.obs; $('kTargetL').textContent = a.obs === 'mute' ? 'Audio input' : 'Scene';
+      if (document.activeElement !== $('kTarget')) $('kTarget').value = a.target || '';
+      const names = obsSt ? (a.obs === 'mute' ? obsSt.inputs : obsSt.scenes) || [] : [];
+      $('obsNames').innerHTML = names.map((n) => '<option value="' + esc(n) + '">').join('');
+      $('kTargetN').textContent = a.obs === 'scene' || a.obs === 'mute' ? (names.length ? 'Pick one OBS has, or type its name as OBS shows it.' : 'Its name exactly as OBS shows it.') : '';
+    }
     if (t === 'open' && document.activeElement !== $('kPath')) $('kPath').value = a.path || '';
     if (t === 'command' && document.activeElement !== $('kCmd')) $('kCmd').value = a.command || '';
     if (t === 'app') renderApps();
     if (t === 'page') { $('kPage').innerHTML = draft.pages.filter((x) => x.id !== page).map((x) => '<option value="' + x.id + '">' + esc(x.title) + '</option>').join(''); $('kPage').value = a.page; }
     if (t === 'media') $('kMedia').value = a.media;
-    const sym = t === 'command' || t === 'page' || t === 'media'; // no app to take a picture from
+    const sym = t === 'command' || t === 'page' || t === 'media' || t === 'obs'; // no app to take a picture from
     $('rPic').hidden = wd || sym;
     $('kPic').value = k.symbol ? 'symbol' : 'app';
     $('rSym').hidden = wd || (!sym && !k.symbol);
@@ -592,10 +624,11 @@
   const can = (type) => !TILES[type][4] || !feats || feats.has(TILES[type][4]);
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-new]'); if (!b || !draft) return;
-    const glance = b.dataset.new === 'glance', base = glance ? 'At a glance' : 'My page';
+    const kind = b.dataset.new, glance = kind === 'glance', base = glance ? 'At a glance' : kind === 'obs' ? 'OBS' : 'My page';
     let title = base; for (let n = 2; draft.pages.some((p) => p.title === title); n++) title = base + ' ' + n;
-    const p = { id: newId('p'), title, enabled: true, custom: true, columns: 4, rows: 3, tiles: !glance ? [] : [
-      tile('clock'), tile('weather'), tile('stat'), tile('stat', { stat: 'mem' }), tile('clipboard'), tile('media')].filter((t) => can(t.type)) };
+    const p = { id: newId('p'), title, enabled: true, custom: true, columns: 4, rows: 3, tiles: glance ? [
+      tile('clock'), tile('weather'), tile('stat'), tile('stat', { stat: 'mem' }), tile('clipboard'), tile('media')].filter((t) => can(t.type))
+      : kind === 'obs' ? [tile('obs'), tile('obs-rec'), tile('obs-scenes'), tile('obs-audio')] : [] };
     draft.pages.push(p);
     changed(); open(null, p.id); $('pgName').focus(); $('pgName').select();
   });
@@ -641,6 +674,16 @@
   $('kNoteZ').addEventListener('change', () => { const t = cur(); if ($('kNoteZ').value) t.size = $('kNoteZ').value; else delete t.size; changed(); });
   $('kPage').addEventListener('change', () => { const k = cur(), old = pg(k.action.page), p = pg($('kPage').value); if (!k.label || (old && k.label === old.title)) k.label = p.title; k.action.page = p.id; renderKeys(); changed(); });
   $('kMedia').addEventListener('change', () => { media(cur(), $('kMedia').value); renderKeys(); changed(); });
+  $('kObs').addEventListener('change', () => { obsDo(cur(), $('kObs').value); renderKeys(); changed(); });
+  $('kTarget').addEventListener('input', () => { const k = cur(), a = k.action, v = $('kTarget').value;
+    if (!k.label || k.label === OBS_DO[a.obs][0] || k.label === a.target) k.label = v || OBS_DO[a.obs][0]; a.target = v; renderKeys(); changed(); });
+  function obsDo(k, v) {
+    const a = k.action, was = OBS_DO[a.obs];
+    if (!k.label || k.label === 'New key' || (was && (k.label === was[0] || k.label === a.target))) k.label = OBS_DO[v][0];
+    if (k.icon === 'star' || (was && k.icon === was[1])) k.icon = OBS_DO[v][1];
+    a.obs = v;
+    if (v !== 'scene' && v !== 'mute') delete a.target;
+  }
   const MEDIA = { play: ['Play', 'play'], next: ['Next', 'skip-forward'], prev: ['Previous', 'skip-back'], up: ['Louder', 'volume-2'], down: ['Quieter', 'volume-1'], mute: ['Mute', 'volume-x'] };
   // the label and symbol follow the choice until the person sets their own
   function media(k, v) {
@@ -683,6 +726,7 @@
     k.action = { type: t };
     if (t === 'open') k.action.path = '~';
     if (t === 'media') media(k, 'play');
+    if (t === 'obs') obsDo(k, 'record');
     if (t === 'page') { const p = draft.pages.find((x) => x.id !== page && x.enabled) || draft.pages.find((x) => x.id !== page); k.action.page = p.id; if (!k.label || k.label === 'New key') k.label = p.title; if (k.icon === 'star') k.icon = 'layout' in ICONS ? 'layout' : 'external-link'; }
     if (t === 'chrome' && (!k.label || k.label === 'New key')) k.label = 'Browser';
     if (t === 'vscode' && (!k.label || k.label === 'New key')) k.label = 'VS Code';
@@ -749,11 +793,12 @@
   async function save() {
     if (!dirty()) return;
     // a key whose app was never chosen cannot be kept: say so instead of losing it quietly
-    const wrong = (k) => { const a = k.action; return !!a && ((a.type === 'app' && !a.bundle && !a.app) || (a.type === 'open' && !a.path) || (a.type === 'command' && !a.command) || (a.type === 'page' && !pg(a.page))); };
+    const wrong = (k) => { const a = k.action; return !!a && ((a.type === 'app' && !a.bundle && !a.app) || (a.type === 'open' && !a.path) || (a.type === 'command' && !a.command) || (a.type === 'page' && !pg(a.page)) ||
+      (a.type === 'obs' && (a.obs === 'scene' || a.obs === 'mute') && !(a.target || '').trim())); };
     for (const [id, ks] of [['shortcuts', draft.shortcuts.keys], ...draft.pages.filter((p) => p.custom).map((p) => [p.id, p.tiles])]) {
       const bad = ks.find(wrong); if (!bad) continue;
       open(null, id); sel = bad.id; renderKeys(); $('kedit').scrollIntoView({ block: 'nearest' });
-      $('msg').textContent = '“' + (bad.label || 'A key') + '” needs ' + (bad.action.type === 'page' ? 'a page to go to' : 'an app, a path or a command'); return;
+      $('msg').textContent = '“' + (bad.label || 'A key') + '” needs ' + (bad.action.type === 'page' ? 'a page to go to' : bad.action.type === 'obs' ? (bad.action.obs === 'mute' ? 'an audio input' : 'a scene') + ' from OBS' : 'an app, a path or a command'); return;
     }
     try {
       saved = JSON.parse(await call('saveConfig', JSON.stringify(draft)));
@@ -843,6 +888,26 @@
     await call('removeDevice', b.dataset.unpair); renderWifi();
   });
 
+  // ---------- OBS: its connection settings are kept on the computer (obs.json) and apply at once ----------
+  let obsSt = null;
+  const OBS_ST = { off: 'Not connected: no page has an OBS tile or key yet', connecting: 'Connecting…', on: 'Connected to OBS',
+    noobs: 'OBS is not open, or its WebSocket server is off. In OBS: Tools → WebSocket Server Settings → Enable WebSocket server', auth: 'OBS did not take the password: set the one OBS shows' };
+  async function renderObs() {
+    try { obsSt = JSON.parse(await call('obs')); } catch (e) { return; }
+    $('oSt').textContent = OBS_ST[obsSt.state] || obsSt.state;
+    $('oSt').style.color = obsSt.state === 'on' ? 'var(--lit)' : obsSt.state === 'auth' || obsSt.state === 'noobs' ? 'var(--warn)' : '';
+    if (document.activeElement !== $('oPort')) $('oPort').value = obsSt.port;
+    $('oCtl').checked = obsSt.control;
+    $('oSet').textContent = obsSt.hasPassword ? 'Change' : 'Set';
+    if (sec === 'grid') renderEdit();
+  }
+  window.obsChanged = renderObs;
+  const obsSet = async (o) => { try { obsSt = JSON.parse(await call('obsSet', JSON.stringify(o))); } catch (e) {} renderObs(); };
+  $('oPort').addEventListener('change', () => { const n = Math.round(+$('oPort').value); if (n >= 1 && n <= 65535) obsSet({ port: n }); else renderObs(); });
+  $('oCtl').addEventListener('change', () => obsSet({ control: $('oCtl').checked }));
+  $('oSet').addEventListener('click', () => { obsSet({ password: $('oPw').value }); $('oPw').value = ''; });
+  $('oPw').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('oSet').click(); });
+
   async function status() {
     try {
       const s = JSON.parse(await call('status'));
@@ -872,6 +937,7 @@
       pvOn = draft.homePage;
       render(); changed();
       status(); setInterval(status, 4000); renderWifi();
+      if (feats && feats.has('obs')) renderObs();
       call('listApps').then((l) => { apps = JSON.parse(l); render(); });
     } catch (e) { document.body.innerHTML = '<p style="padding:30px">Open this from MyDock on your computer.</p>'; }
   })();

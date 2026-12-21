@@ -71,7 +71,7 @@ sealed class DevPlatform : IPlatform
     public string Os => "windows";
     public string Kind => "PC";
     public string FilesApp => "Explorer";
-    public string[] Features => ["chromeProfiles", "vscode", "media", "usb", "wifi"];
+    public string[] Features => ["chromeProfiles", "vscode", "media", "usb", "wifi", "obs"];
     public string ComputerName => "MyDock dev";
     public bool Locked => false;
     public IAdvertiser? Advertiser => null; // never on the network: a real phone would find it

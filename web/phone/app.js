@@ -126,6 +126,7 @@
     renderKeys();
     for (const f of cfgSubs) { try { f(c); } catch (e) { console.error(e); } }
     markOpen();
+    markObs();
     marksEl.innerHTML = shown.length > 1 ? shown.map(() => '<i></i>').join('') : '';
     goTo(first ? home : (shown.includes(before) ? before : home), true);
     night();
@@ -199,9 +200,11 @@
     const a = k.action || {}, t = a.type, hold = t === 'chrome' || t === 'vscode', src = keyImg(k), b = keyBundle(k);
     const sym = k.icon && k.icon !== 'square' && ICONS && ICONS[k.icon] ? k.icon : anyIcon(k.label || k.id);
     return '<div class="key' + (src ? ' img' : '') + (cls ? ' ' + cls : '') + '" data-id="' + esc(k.id) + '" data-t="' + esc(t) + '"' + (b ? ' data-b="' + esc(b) + '"' : '') +
-      (a.page ? ' data-go="' + esc(a.page) + '"' : '') + (a.media ? ' data-m="' + esc(a.media) + '"' : '') + ' role="button" aria-label="' + esc(k.label) + '"' + (style ? ' style="' + style + '"' : '') + '><div class="k-in"><span class="k-pic">' +
+      (a.page ? ' data-go="' + esc(a.page) + '"' : '') + (a.media ? ' data-m="' + esc(a.media) + '"' : '') +
+      (a.obs ? ' data-o="' + esc(a.obs) + '"' + (a.target ? ' data-tg="' + esc(a.target) + '"' : '') : '') + ' role="button" aria-label="' + esc(k.label) + '"' + (style ? ' style="' + style + '"' : '') + '><div class="k-in"><span class="k-pic">' +
       (src ? '<img class="k-app" alt="" decoding="async" draggable="false" src="' + esc(src) + '">' : '') + icon(sym, SOLID.has(sym) ? 'k-icon fl' : 'k-icon') + '</span>' +
-      (k.label ? '<span class="k-label">' + esc(k.label) + '</span>' : '') + '</div>' + (hold ? '<i class="k-hold"></i>' : '') + (b ? '<i class="k-on"></i>' : '') + '</div>';
+      (k.label ? '<span class="k-label">' + esc(k.label) + '</span>' : '') + '</div>' + (hold ? '<i class="k-hold"></i>' : '') + (b ? '<i class="k-on"></i>' : '') +
+      (t === 'obs' ? '<i class="k-live"></i><i class="k-fill"></i><span class="k-hint">Hold to stop</span>' : '') + '</div>';
   }
   function keyGrid() {
     if (!keysEl) return;
@@ -240,6 +243,25 @@
     for (const el of strip.querySelectorAll('.key[data-b]')) el.classList.toggle('open', open.has(el.dataset.b));
   }
 
+  // an OBS key that is on: recording, streaming, paused, its scene showing, its input muted
+  function obsOn(el) {
+    const o = (push.obs && push.obs.data) || {}, d = el.dataset;
+    switch (d.o) {
+      case 'record': return !!(o.rec && o.rec.on);
+      case 'pause': return !!(o.rec && o.rec.paused);
+      case 'stream': return !!(o.stream && o.stream.on);
+      case 'scene': return o.scene === d.tg;
+      case 'mute': return !!(o.muted && o.muted[d.tg]);
+    }
+    return false;
+  }
+  function markObs() {
+    if (!strip) return;
+    for (const el of strip.querySelectorAll('.key[data-t="obs"]')) el.classList.toggle('live', obsOn(el));
+  }
+  // stopping a recording or a stream takes a hold, so a stray touch on a phone left on the desk cannot do it
+  const obsHold = (el) => (el.dataset.o === 'record' || el.dataset.o === 'stream') && obsOn(el);
+
   const HOLD_MS = 500, MOVE_PX = 12;
   let press = null;
   function keyDown(e) {
@@ -249,6 +271,11 @@
     k.classList.add('down');
     const t = k.dataset.t;
     if (t === 'chrome' || t === 'vscode') press.t = setTimeout(() => { if (!press) return; press.held = true; k.classList.remove('down'); buzz(25); openPicker(t); }, HOLD_MS);
+    if (t === 'obs' && obsHold(k)) {
+      press.stop = true;
+      k.classList.add('filling');
+      press.t = setTimeout(() => { if (!press || press.k !== k) return; press.held = true; k.classList.remove('down', 'filling'); buzz(30); mydock.run(k.dataset.id); }, 1000);
+    }
   }
   function keyMove(e) {
     if (press && e.pointerId === press.id && Math.hypot(e.clientX - press.x, e.clientY - press.y) > MOVE_PX) keyEnd(false);
@@ -258,7 +285,8 @@
     const p = press;
     press = null;
     clearTimeout(p.t);
-    p.k.classList.remove('down');
+    p.k.classList.remove('down', 'filling');
+    if (ok && p.stop && !p.held) { p.k.classList.add('hinted'); clearTimeout(p.k._hn); p.k._hn = setTimeout(() => p.k.classList.remove('hinted'), 1400); return; }
     if (ok && !p.held) {
       buzz(12);
       p.k.classList.remove('ran'); void p.k.offsetWidth; p.k.classList.add('ran');
@@ -322,6 +350,7 @@
       }
     }
     if (!k || k === 'open-apps') markOpen();
+    if (!k || k === 'obs') markObs();
     if (pkKey && (!k || k === pkKey)) renderPicker();
   }
   function shiftLock() { // a few pixels every minute, so nothing stays in one place on the OLED for hours

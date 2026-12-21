@@ -9,7 +9,8 @@ import ServiceManagement
 final class Shortcuts {
     let config: Config
     let pick: Pickers
-    init(config: Config, pick: Pickers) { self.config = config; self.pick = pick }
+    let obs: Obs
+    init(config: Config, pick: Pickers, obs: Obs) { self.config = config; self.pick = pick; self.obs = obs }
 
     func run(_ id: String) {
         guard let k = config.key(id), let a = k["action"] as? [String: Any], let t = a["type"] as? String else { log("shortcut \(id): not found"); return }
@@ -35,6 +36,7 @@ final class Shortcuts {
             do { try p.run() } catch { log("shortcut \(id): \(error.localizedDescription)") }
         case "chrome": pick.tapChrome()
         case "vscode": pick.tapVSCode()
+        case "obs": obs.runKey(a)
         default: break
         }
     }
@@ -88,6 +90,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var pick: Pickers!
     var media: Media!
     var keys: Shortcuts!
+    var obs: Obs!
     var customise: CustomiseWindow?
     private var asking = false // Touch ID or the password is being asked for
     var item: NSStatusItem!
@@ -112,7 +115,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         pick = Pickers(hub: hub)
         media = Media(hub: hub)
         pick.apps = apps
-        keys = Shortcuts(config: config, pick: pick)
+        obs = Obs(hub: hub)
+        obs.onState = { [unowned self] in self.customise?.obsChanged() }
+        keys = Shortcuts(config: config, pick: pick, obs: obs)
         apps.weather.phoneLocation = { [weak self] in self?.adb.location() }
 
         server.handler = { [unowned self] r, c in self.route(r, c) }
@@ -133,6 +138,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             var m = Data("{\"t\":\"config\",\"config\":".utf8); m.append(self.config.json); m.append(Data("}".utf8))
             self.server.broadcast(m)
             self.wireless.set(self.config.wirelessOn)
+            self.obs.configure(self.config)
             self.updateNotes()
         }
         adb.onChange = { [unowned self] on in
@@ -149,6 +155,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         media.start()
         adb.start()
         pick.refresh()
+        obs.configure(config)
         setupMenu()
         if CommandLine.arguments.contains("--customise") { openCustomise() }
 
@@ -206,9 +213,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             case "/api/act/clip": clip.act(n)
             case "/api/act/pick": pick.act(n)
             case "/api/act/media": media.act(n)
+            case "/api/act/obs": if n == 9 || !macLocked() { obs.act(n) } else { log("obs: refused, the Mac is locked") }
             default: c.fail(404, "no such thing"); return
             }
             c.ok(); return
+        }
+        if p == "/obs/frame.jpg" {
+            // OBS's picture, one at a time: X-Wait says how long the page waits before it asks for the next (ms)
+            guard !macLocked() else { c.send(503, "text/plain", Data("locked".utf8), headers: ["X-Wait": "3000"]); return }
+            obs.frame(width: max(64, min(1920, r.qi("w") ?? 960))) { jpg, wait in
+                if let d = jpg { c.send(200, "image/jpeg", d, headers: ["X-Wait": String(wait)]) }
+                else { c.send(503, "text/plain", Data("no picture".utf8), headers: ["X-Wait": String(wait)]) }
+            }
+            return
         }
         if p == "/appicon" {
             if let f = keyIcon(r) { c.send(200, "image/png", fm.contents(atPath: f) ?? Data(), headers: ["Cache-Control": "max-age=86400"]) }

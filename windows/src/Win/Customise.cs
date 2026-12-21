@@ -45,6 +45,7 @@ public sealed class Customise
 
     /// Wi‑Fi changed (a phone paired, the lock started…): the window shows it now
     public void WirelessChanged() => _ = ctl?.CoreWebView2?.ExecuteScriptAsync("window.wirelessChanged && window.wirelessChanged()");
+    public void ObsChanged() => _ = ctl?.CoreWebView2?.ExecuteScriptAsync("window.obsChanged && window.obsChanged()");
 
     public void Show()
     {

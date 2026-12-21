@@ -108,6 +108,8 @@ Everything below needs auth (§3), else `401 not allowed`:
 | `/api/act/clip?n=<int>` | POST | Clipboard action. |
 | `/api/act/pick?n=<int>` | POST | Chrome / VS Code picker action. |
 | `/api/act/media?n=<int>` | POST | Media action. |
+| `/api/act/obs?n=<int>` | POST | OBS action (§7). |
+| `/obs/frame.jpg?w=<px>` | GET | OBS's program picture as one JPEG, at most `w` (64–1920, default 960) pixels wide, and the header `X-Wait: <ms>`: how long the page waits before it asks for the next. `503` (with `X-Wait`) when there is none: OBS not connected, no answer, or the computer is locked. |
 | other `/api/*` | | non‑POST: `405 POST only`; unknown: `404 no such thing`. A missing or bad `n` counts as 0. |
 | `/appicon?b=…` / `?a=…` / `?p=…` | GET | PNG icon for a Shortcuts key (below). `Cache-Control: max-age=86400`. `404 no icon` if none. |
 | `/icon/<name>.png` | GET | An app icon file (`^[a-z0-9]+\.png$`), from `icons/`. `max-age=86400`. |
@@ -244,6 +246,38 @@ Every 10 s files that were deleted or moved to the Trash drop out (moved or rena
 `vol` 0–100 or `null`. `track` is `null` when nothing is known. `track.app` is an app id the page shows with
 `/appicon?b=<app>`. Sent on change only (several changes within 50 ms make one message).
 
+### `obs` (no TTL)
+Only while a tile or key needs OBS (`Config.obsUsed`: a tile whose `type` starts with `obs`, or a key with `action.type` `obs`).
+
+```json
+{"state":"on","control":true,"q":1,"scene":"Main","scenes":["Main","Camera","BRB"],
+ "audio":[{"n":"Mic/Aux","k":"mic","m":false},{"n":"Desktop Audio","k":"desktop","m":false}],"muted":{"Mic/Aux":false,"Desktop Audio":false},
+ "rec":{"on":true,"paused":false,"ms":125000,"t":1765800000000},"stream":{"on":false,"ms":0,"t":1765800000000},
+ "stats":{"fps":60,"cpu":12,"render":2.1,"drop":0.0,"disk":201.5}}
+```
+- `state`: `connecting`, `on`, `noobs` (nothing answers: OBS closed or its WebSocket server off), `auth` (OBS wants a password and
+  the one set is wrong or missing). Everything below `q` is empty or off unless `on`.
+- `control`: Customise's "Phones can control OBS". Off: actions (except 9) and OBS keys do nothing, and the page greys its controls.
+- `q`: the picture's level, 0–4 (below).
+- `scenes`: OBS's scene list, top first as OBS shows it (OBS numbers them from the bottom), at most 24. `scene`: the program scene.
+- `audio`: OBS's own audio inputs (`GetSpecialInputs`: mic 1–4, then desktop 1–2) with `k` `mic`|`desktop` and `m` muted. `muted`:
+  those, and the inputs OBS keys mute, by name.
+- `rec`, `stream`: `ms` is the output's duration when it was read, at `t` (ms since 1970, the computer's clock); the page counts on from
+  there while `on` and not `paused`.
+- `stats`: only while an OBS tile is on the phone's screen; else `{}`. `fps` OBS's frame rate, `cpu` OBS's CPU %, `render` average
+  render time (ms), `drop` output frames skipped (% of all), `disk` free space where OBS records (GB).
+
+How it is kept: OBS's events (scene, scene list, mute, recording and streaming state, inputs renamed) update it, nothing polls. While
+an OBS tile is on the phone's screen (act 9 in the last 25 s, or a picture asked for): `GetRecordStatus`, `GetStreamStatus` and
+`GetStats` every 2 s, and the audio meters.
+
+### `obs-meters` (TTL 3 s)
+```json
+{"Mic/Aux":-18,"Desktop Audio":-60}
+```
+The loudest channel of each of `audio`'s inputs, dB rounded, −60 to 0, at most 8 a second. Only while an OBS tile is on the phone's
+screen (the host subscribes to OBS's `InputVolumeMeters` only then).
+
 ### `mac-lock` (TTL 180 s)
 ```json
 {"value":"locked","locked":true,"since":1765800000000}
@@ -273,6 +307,10 @@ Running apps actions (except pin) and clipboard *paste* are refused (logged).
 - `page`, `media`: the phone page does these itself (it moves to `action.page`, or sends the **media** action below); it never
   asks for them here, and the computer ignores them.
 - `chrome`: Chrome's profile picker (as pick 1). `vscode`: a new Claude Code session in VS Code (as pick 2).
+- `obs`: `action.obs` = `record` (start, or stop if recording), `pause` (pause or resume, while recording), `chapter`, `stream` (start or
+  stop), `replay` (save the replay buffer), `scene` (switch to the scene named `action.target`), `mute` (mute or unmute the input named
+  `action.target`). Not when `control` is off. On the phone, a `record` or `stream` key that is on needs a one-second hold, and an
+  OBS key shows a dot while what it does is on (recording, paused, streaming, its scene showing, its input muted).
 
 **apps** — `n = (pid * 100 + slot) * 10 + action`; `slot` 0 = the whole app. `n = 9`: the page is on screen (keeps the list,
 stats and weather running for 25 s; the page repeats it every 8 s).
@@ -300,6 +338,24 @@ as a file in the screenshots folder, named `Clipboard picture <yyyy-MM-dd at HH.
 **pick** — `1` Chrome profile picker, `2` VS Code (`vscode://anthropic.claude-code/open`), `3` refresh the Chrome list,
 `4` refresh the VS Code list, `10*i + 5` open Chrome profile i (`--profile-directory=<dir>`), `10*i + 6` open VS Code folder i
 (`code --folder-uri <uri>`).
+
+**obs** — `9` the page is on screen (stats, meters and pictures for 25 s; the page repeats it every 8 s); `1` start recording,
+`2` stop recording, `3` pause or resume, `4` chapter marker (`CreateRecordChapter`: OBS 30.2+, recording to Hybrid MP4), `5` start
+streaming, `6` stop streaming, `7` save the replay buffer, `100 + i` switch to scene `i` of `scenes`, `200 + i` mute or unmute input
+`i` of `audio` (both in the list last sent). Refused while the computer is locked (except 9) and when `control` is off. The phone page
+asks for a one-second hold before it sends `2` or `6`.
+
+**The picture** (`/obs/frame.jpg`): OBS makes it (`GetSourceScreenshot` of the program scene, `jpg`), one at a time. The level `q`
+sets its width (at most), JPEG quality and pictures a second: `0` 1280/65/5, `1` 960/55/5 (the start), `2` 960/45/3, `3` 640/40/2,
+`4` 480/35/1. Every 2 s (with the stats) the level goes one down when, since the last look, OBS lagged (render) or skipped (output)
+frames, its average render time is over 60 % of a frame, its CPU is over 80 %, or pictures took over 150 ms on average; and one up
+after 15 s with none of these. `X-Wait` = one picture's time at that level less the time this one took. The page waits at least 1 s
+on a dimmed screen, and stops asking while the page is off screen, under the lock cover or the rest clock, or OBS is not `on`.
+
+**OBS connection.** obs-websocket 5 (inside OBS 28 and newer), `ws://127.0.0.1:<port>`, RPC version 1, only while a tile or key needs
+it. Authentication as obs-websocket defines it: `base64(sha256(base64(sha256(password + salt)) + challenge))`. Events: every
+non-high-volume one (4095), plus `InputVolumeMeters` (1 << 16) while an OBS tile is on screen (`Reidentify`). Lost: tried again after
+5 s; after a refused password (close code 4009) after 60 s, or at once when Customise changes the settings. Requests give up after 5 s.
 
 **media** — `1` play/pause, `2` next, `3` previous, `4` volume up, `5` volume down (Mac: sixteenths), `6` mute on/off,
 `1000…1100` volume 0…100 %. Setting a volume above 0 unmutes.
@@ -343,13 +399,14 @@ so what is stored and sent always has this shape (keys sorted when sent):
   page.
 - `shortcuts.columns`: 1–8 (default 4). `keys`: at most 48. `id`: unique over `shortcuts.keys` **and** every custom page's
   tiles, since a key is run by its id alone; empty or repeated → `k` + a new random hash. Shortcuts are cleaned before the pages,
-  so their ids stay. A key needs `action.type` ∈ `app open command chrome vscode page media`. `action` keeps only the string
-  fields `app`, `bundle`, `path`, `command` (non‑empty, cut to 2000), plus `page` / `media` for those two types. `app` needs
+  so their ids stay. A key needs `action.type` ∈ `app open command chrome vscode page media obs`. `action` keeps only the string
+  fields `app`, `bundle`, `path`, `command` (non‑empty, cut to 2000), plus `page` / `media` for those two types, and `obs` / `target` for `obs`. `app` needs
   `app` or `bundle`; `open` needs `path`; `command` needs `command`; `page` needs `page` (an id; whether that page exists is not
-  checked), else the key is dropped. `media` ∈ `play next prev up down mute` (default `play`). `color` must match
+  checked), else the key is dropped. `media` ∈ `play next prev up down mute` (default `play`). `obs` ∈ `record pause chapter stream
+  replay scene mute` (default `record`); `scene` and `mute` need `target` (non-empty, cut to 200), else the key is dropped. `color` must match
   `^#[0-9a-fA-F]{6}$` (else `#7f8ea3`). `label` cut to 40, `icon` cut to 40 (default `square`). `symbol: true` (show the
   symbol instead of the app's icon) only when true.
-- `tiles`: `type` ∈ `key clock weather stat media volume clipboard apps note space` (others are dropped), `w` 1–`columns` (1),
+- `tiles`: `type` ∈ `key clock weather stat media volume clipboard apps note space obs obs-rec obs-scenes obs-audio` (others are dropped), `w` 1–`columns` (1),
   `h` 1–6 (1), `id` as above. A `key` tile has the fields and rules of a Shortcuts key. The others have `color`
   only when a valid one was given (without it the phone page uses the accent); `stat` has `stat` ∈ `cpu gpu mem net` (`cpu`);
   `note` has `text` (cut to 500) and `size`, only when `small` or `large`.
@@ -458,11 +515,11 @@ The page calls `call(op, data)` and expects a Promise:
   `{id, op, data}` with `chrome.webview.postMessage` and resolves when the app posts back `{id, ok, value | error}`.
 
 The host pushes into the page with `window.wirelessChanged && window.wirelessChanged()` whenever Wi‑Fi changes (a phone
-paired or removed, the lock, the listener).
+paired or removed, the lock, the listener), and `window.obsChanged && window.obsChanged()` when the OBS connection's state changes.
 
 | op | data | resolves with |
 |---|---|---|
-| `host` | | JSON string `{"os":"mac"|"windows","name":"<computer name>","features":[…]}`. Feature ids: `ax`, `chromeProfiles`, `vscode`, `notifications`, `media`, `usb`, `wifi`. Elements with `data-feat` not in the list are removed. |
+| `host` | | JSON string `{"os":"mac"|"windows","name":"<computer name>","features":[…]}`. Feature ids: `ax`, `chromeProfiles`, `vscode`, `notifications`, `media`, `usb`, `wifi`, `obs`. Elements with `data-feat` not in the list are removed. |
 | `getConfig` | | JSON string of the config. |
 | `saveConfig` | JSON string | JSON string of the cleaned, saved config (rejects with `bad settings`). |
 | `defaults` | | JSON string: `clean(defaults.json)`. |
@@ -477,6 +534,8 @@ paired or removed, the lock, the listener).
 | `qrDone` | | `true` (retires the ticket). |
 | `removeDevice` | phone id | `true`. |
 | `openAX` | | `true` (Mac: opens Accessibility settings). |
+| `obs` | | JSON string `{"port","hasPassword","control","state","used","scenes":[…],"inputs":[…]}`: the OBS connection (`state` as in the `obs` push key, `off` when nothing needs OBS); `scenes` and `inputs` are what OBS has, while connected, for keys to pick from. |
+| `obsSet` | JSON string with any of `port` (1–65535), `password` (cut to 200), `control` (bool) | as `obs`, after saving them to `obs.json` and connecting again. |
 | unknown | | rejects `unknown`. |
 
 ## 12. How the phone page is put together
@@ -504,7 +563,7 @@ preview mode with `?preview=1` (Customise posts `{t:"config"}`, `{t:"page"}` and
 |---|---|---|
 | data folder | `~/Library/Application Support/MyDock` | `%LOCALAPPDATA%\MyDock` |
 | app | `/Applications/MyDock.app` | `%LOCALAPPDATA%\Programs\MyDock\MyDock.exe` |
-| in the data folder | `config.json`, `cable` (the cable's key), `wireless.json`, `tls/`, `mydock.log` (cut to 400 KB past 1 MB), `icons/`, `clip/` (`clip.json`, `blobs/`), `pick/`, `weather.json` | the same, `platform-tools/` (adb) and `THIRD-PARTY.txt` (licences: `web/THIRD-PARTY.txt` + `windows/THIRD-PARTY.txt`) |
+| in the data folder | `config.json`, `cable` (the cable's key), `wireless.json`, `obs.json` (`{"port","password","control"}`, mode 600 on the Mac; the password as it is, since OBS's challenge needs it), `tls/`, `mydock.log` (cut to 400 KB past 1 MB), `icons/`, `clip/` (`clip.json`, `blobs/`), `pick/`, `weather.json` | the same, `platform-tools/` (adb) and `THIRD-PARTY.txt` (licences: `web/THIRD-PARTY.txt` + `windows/THIRD-PARTY.txt`) |
 
 ## 14. Host differences
 
@@ -513,7 +572,7 @@ What each host means by the OS‑specific parts of the protocol.
 | | Mac | Windows |
 |---|---|---|
 | `os` | `mac` | `windows` |
-| `features` | `ax chromeProfiles vscode notifications media usb wifi` | `chromeProfiles vscode media usb wifi` |
+| `features` | `ax chromeProfiles vscode notifications media usb wifi obs` | `chromeProfiles vscode media usb wifi obs` |
 | page words | `__KIND__` Mac, `__FILES__` Finder | PC, Explorer |
 | app id (`key`, `bundle`, `open-apps`, `/appicon?b`, `track.app`) | bundle id (`com.google.Chrome`) | AppUserModelID as the Start menu's app list (`shell:AppsFolder`) gives it: packaged apps `Family!App`; desktop apps with their own id (`Chrome`, `com.squirrel.Discord.Discord`). A program without one is its full exe path in lower case (`c:\program files\…\app.exe`; the Start menu's `{KnownFolderGUID}\…` form is expanded). Windows are grouped by the same id, as the taskbar does. The aliases `com.google.Chrome` and `com.microsoft.VSCode` also appear in `open-apps` and work in `/appicon?b`, so `chrome`/`vscode` keys get icons and dots. A media session's id may be a bare exe name (`Spotify.exe`): `/appicon` finds the Start‑menu app with that exe. `/appicon?b` accepts any id without control characters or `/`, up to 400 characters. |
 | `app` (name) fallback | `open -a <name>` | the Start‑menu app of that name, else `<name>` via App Paths / `PATH` |
