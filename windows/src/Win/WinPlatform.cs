@@ -20,12 +20,13 @@ public sealed class WinPlatform : IPlatform
     Pickers? pickers;
     Customise? customise;
     readonly DnsSd dnssd = new();
+    public IAudioSource? AudioSource { get; } = new AudioSessions();
 
     public string Os => "windows";
     public string Kind => "PC";
     public string FilesApp => "Explorer";
     // no "ax" (Windows asks no permission to control other apps) and no "notifications" (not mirrored on Windows yet)
-    public string[] Features => ["chromeProfiles", "vscode", "media", "usb", "wifi"];
+    public string[] Features => ["chromeProfiles", "vscode", "media", "usb", "wifi", "appAudio"];
     public string ComputerName => Environment.MachineName;
     public bool Locked => lockWatch?.Locked ?? false;
     public IAdvertiser? Advertiser => dnssd;

@@ -71,7 +71,9 @@ sealed class DevPlatform : IPlatform
     public string Os => "windows";
     public string Kind => "PC";
     public string FilesApp => "Explorer";
-    public string[] Features => ["chromeProfiles", "vscode", "media", "usb", "wifi"];
+    public string[] Features => ["chromeProfiles", "vscode", "media", "usb", "wifi", "appAudio"];
+    // MYDOCK_FAKE_AUDIO=1: made-up apps with sound, to try the Media page's tabs
+    public IAudioSource? AudioSource { get; } = Environment.GetEnvironmentVariable("MYDOCK_FAKE_AUDIO") == "1" ? new FakeAudio() : null;
     public string ComputerName => "MyDock dev";
     public bool Locked => false;
     public IAdvertiser? Advertiser => null; // never on the network: a real phone would find it
@@ -92,4 +94,30 @@ sealed class DevPlatform : IPlatform
     public Task<string> AppIcon(string id) => Task.FromResult("");
     public Task<string> ChooseFile() => Task.FromResult("");
     public void OpenAX() { }
+}
+
+/// Made-up apps with sound (MYDOCK_FAKE_AUDIO=1): Spotify, a browser with two tabs, a call app with only a volume. Every action
+/// is logged and changes the state, as the real ones would.
+sealed class FakeAudio : IAudioSource
+{
+    readonly List<AudioApp> apps =
+    [
+        new() { Key = "spotify.exe", Name = "Spotify", Icon = "spotify.exe", Sound = true, Vol = 70, Muted = false,
+            Items = [new() { Title = "Teardrop", Sub = "Massive Attack — Mezzanine", Can = "pnb", Playing = true }] },
+        new() { Key = "chrome", Name = "Google Chrome", Icon = "Chrome", Sound = true, Vol = 100, Muted = false,
+            Items = [new() { Title = "Lo-fi beats to study to - YouTube", Can = "pnb", Playing = true }, new() { Title = "Podcast episode 42", Sub = "Some podcast", Can = "p", Playing = false }] },
+        new() { Key = "discord", Name = "Discord", Icon = "", Sound = false, Vol = 35, Muted = true },
+    ];
+    public string? Hint => null;
+    public List<AudioApp> List() => apps.Select(a => new AudioApp { Key = a.Key, Name = a.Name, Icon = a.Icon, Sound = a.Sound, Vol = a.Vol, Muted = a.Muted, Tag = a,
+        Items = a.Items.Select(i => new AudioItem { Title = i.Title, Sub = i.Sub, Can = i.Can, Playing = i.Playing, Vol = i.Vol, Muted = i.Muted, Tag = i }).ToList() }).ToList();
+    public void Do(AudioApp app, AudioItem? item, int code)
+    {
+        Log.W($"dev: audio {app.Name} / {item?.Title ?? "(app)"}: {code}");
+        var a = (AudioApp)app.Tag!;
+        if (item?.Tag is AudioItem i) { if (code == 1) i.Playing = !(i.Playing ?? false); return; }
+        if (code == 6) a.Muted = !(a.Muted ?? false);
+        if (code >= 100) { a.Vol = code - 100; if (a.Vol > 0) a.Muted = false; }
+        if (code == 1 && a.Items.Count > 0) a.Items[0].Playing = !(a.Items[0].Playing ?? false);
+    }
 }

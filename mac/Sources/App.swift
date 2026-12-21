@@ -87,6 +87,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var notes: Notifications!
     var pick: Pickers!
     var media: Media!
+    var audio: AppAudio!
     var keys: Shortcuts!
     var customise: CustomiseWindow?
     private var asking = false // Touch ID or the password is being asked for
@@ -111,6 +112,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         notes = Notifications(hub: hub)
         pick = Pickers(hub: hub)
         media = Media(hub: hub)
+        audio = AppAudio(hub: hub)
         pick.apps = apps
         keys = Shortcuts(config: config, pick: pick)
         apps.weather.phoneLocation = { [weak self] in self?.adb.location() }
@@ -206,6 +208,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             case "/api/act/clip": clip.act(n)
             case "/api/act/pick": pick.act(n)
             case "/api/act/media": media.act(n)
+            case "/api/act/audio": if n == 9 || !macLocked() { audio.act(n) } else { log("app audio: refused, the Mac is locked") }
             default: c.fail(404, "no such thing"); return
             }
             c.ok(); return

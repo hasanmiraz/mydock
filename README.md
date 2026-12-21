@@ -68,6 +68,19 @@ black that is somewhere else every minute: a simple one, or the Bat theme, where
 A touch, or unlocking the computer, brings the pages back. All of it is in
 Customise → Phone.
 
+## Apps with sound
+
+The Media page has a tab for each app that plays, next to the computer's own controls, with what that app can do:
+
+| | Mac | Windows |
+|---|---|---|
+| which apps make sound | macOS 14.2 and newer | yes |
+| volume and mute per app | mute (macOS 14.2+; asks once to record other apps' audio, which it never does); volume for Music and Spotify | yes, every app |
+| play, pause, next | Music, Spotify; browser tabs | every app that shares it with Windows, one entry per Chrome or Edge tab |
+| browser tabs | Chrome, Brave, Edge, Vivaldi, Safari: play/pause, volume and mute per tab, once the browser allows JavaScript from Apple Events | as Windows lists them |
+
+The list is only looked at while the Media page is on the phone's screen. Customise → Media → Apps with sound turns the tabs off.
+
 ## Windows
 
 The same panel for a Windows PC (Windows 10 1809 or later, Windows 11; Arm or x64): Shortcuts, Running apps, Clipboard and

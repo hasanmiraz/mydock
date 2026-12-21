@@ -162,7 +162,8 @@ final class Config {
 
         // media
         let md = (d["media"] as? [String: Any]) ?? [:]
-        out["media"] = ["playing": (md["playing"] as? Bool) ?? true, "volume": (md["volume"] as? Bool) ?? true, "output": (md["output"] as? Bool) ?? true]
+        out["media"] = ["playing": (md["playing"] as? Bool) ?? true, "volume": (md["volume"] as? Bool) ?? true, "output": (md["output"] as? Bool) ?? true,
+                        "apps": (md["apps"] as? Bool) ?? true] // a tab for each app with sound
 
         // the phone itself
         let ph = (d["phone"] as? [String: Any]) ?? [:]
