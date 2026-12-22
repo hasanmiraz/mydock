@@ -77,6 +77,8 @@ public sealed class App
     public readonly Wireless Wireless = new();
     public readonly Adb Adb;
     public readonly Weather Weather;
+    public readonly Obs Obs;
+    public Action? OnObsChanged;
     public int Phones;
     public Action? OnWirelessChanged;
 
@@ -87,6 +89,7 @@ public sealed class App
         Page = new PhonePage(pf.Kind, pf.FilesApp);
         Adb = new Adb(pf.AdbExe);
         Weather = new Weather(Hub) { PhoneLocation = () => Adb.Location() };
+        Obs = new Obs(Hub) { OnState = () => OnObsChanged?.Invoke() };
         Wireless.HostName = () => pf.ComputerName;
         Wireless.Advertiser = pf.Advertiser;
         Wireless.Os = pf.Os;
@@ -116,6 +119,7 @@ public sealed class App
         {
             Server.Broadcast([.. "{\"t\":\"config\",\"config\":"u8, .. Config.Json, (byte)'}']);
             Wireless.Set(Config.WirelessOn);
+            Obs.Configure(Config);
             Pf.PhonesChanged();
         };
         Adb.OnChange = on =>
@@ -127,6 +131,7 @@ public sealed class App
         cable.Start();
         Wireless.Set(Config.WirelessOn);
         Pf.Start(this);
+        Obs.Configure(Config);
         Adb.Start();
     }
 
@@ -182,9 +187,23 @@ public sealed class App
                 case "/api/act/clip": Pf.Act("clip", n); break;
                 case "/api/act/pick": Pf.Act("pick", n); break;
                 case "/api/act/media": Pf.Act("media", n); break;
+                case "/api/act/obs":
+                    if (n == 9 || !Pf.Locked) Obs.Act(n); else Log.W($"obs: refused, the {Pf.Kind} is locked");
+                    break;
                 default: c.Fail(404, "no such thing"); return;
             }
             c.Ok();
+            return;
+        }
+        if (p == "/obs/frame.jpg")
+        {
+            // OBS's picture, one at a time: X-Wait says how long the page waits before it asks for the next (ms)
+            if (Pf.Locked) { c.Send(503, "text/plain", "locked"u8.ToArray(), new Dictionary<string, string> { ["X-Wait"] = "3000" }); return; }
+            Obs.Frame(Math.Max(64, Math.Min(1920, r.Qi("w") ?? 960)), (jpg, wait) =>
+            {
+                var h = new Dictionary<string, string> { ["X-Wait"] = wait.ToString() };
+                if (jpg != null) c.Send(200, "image/jpeg", jpg, h); else c.Send(503, "text/plain", "no picture"u8.ToArray(), h);
+            });
             return;
         }
         if (p == "/appicon")
@@ -211,6 +230,7 @@ public sealed class App
     {
         if (Config.Key(id) is not JsonObject k || J.S(J.Obj(k["action"])?["type"]) == null) { Log.W($"shortcut {id}: not found"); return; }
         if (Pf.Locked) { Log.W($"shortcut {id}: refused, the {Pf.Kind} is locked"); return; }
+        if (J.S(J.Obj(k["action"])?["type"]) == "obs") { Obs.RunKey(J.Obj(k["action"])!); return; } // the same on every computer
         Pf.RunKey(k);
     }
 
@@ -290,6 +310,12 @@ public sealed class App
             case "removeDevice":
                 Wireless.Remove(J.S(data) ?? "");
                 return true;
+            case "obs":
+                return J.Str(Obs.Status());
+            case "obsSet":
+                if (J.S(data) is not string os || J.Obj(J.Parse(os)) is not JsonObject od) throw new BridgeError("bad settings");
+                Obs.Set(od);
+                return J.Str(Obs.Status());
             case "openAX":
                 Pf.OpenAX();
                 return true;

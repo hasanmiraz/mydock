@@ -68,6 +68,21 @@ black that is somewhere else every minute: a simple one, or the Bat theme, where
 A touch, or unlocking the computer, brings the pages back. All of it is in
 Customise → Phone.
 
+## OBS
+
+See what OBS Studio is recording on the phone, and control it: handy with one screen, where OBS sits behind what you are recording.
+
+1. In OBS: Tools → WebSocket Server Settings → Enable WebSocket server (OBS 28 or newer). Note the port and password.
+2. In Customise → OBS: the port (4455 unless you changed it) and the password.
+3. Customise → Pages → New page → OBS. Or add the OBS tiles (picture, recording, scenes, audio) and OBS keys to a page of your own.
+
+- The picture is made by OBS, up to 5 a second, and gets smaller and slower by itself whenever OBS drops or lags frames, so watching
+  never costs the recording a frame. It is asked for only while the page is on the phone's screen.
+- Keys: start or stop recording, pause, chapter marker, start or stop streaming, save the replay buffer, a scene, mute an input. A key
+  shows a dot while what it does is on. Stopping a recording or a stream takes a one-second hold.
+- MyDock connects to OBS on this computer only, and only while a page has an OBS tile or key. "Phones can control OBS" off: they
+  only watch. The password is kept in `obs.json` in the data folder, never sent to the phone.
+
 ## Windows
 
 The same panel for a Windows PC (Windows 10 1809 or later, Windows 11; Arm or x64): Shortcuts, Running apps, Clipboard and
@@ -118,7 +133,7 @@ computer talk is in `PROTOCOL.md`.
 
 ## Files on the Mac
 
-`~/Library/Application Support/MyDock`: `config.json` (settings), `cable` (the cable's key), `wireless.json` (password hash, paired phones), `tls/`, `mydock.log`, clipboard history, icons.
+`~/Library/Application Support/MyDock`: `config.json` (settings), `cable` (the cable's key), `wireless.json` (password hash, paired phones), `obs.json` (OBS connection), `tls/`, `mydock.log`, clipboard history, icons.
 
 ## Licences of included work
 

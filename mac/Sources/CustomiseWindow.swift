@@ -14,6 +14,8 @@ final class CustomiseWindow: NSObject, WKScriptMessageHandlerWithReply, NSWindow
 
     init(app: AppDelegate) { self.app = app }
 
+    /// OBS connected, or could not (its state in the OBS section)
+    func obsChanged() { web?.evaluateJavaScript("window.obsChanged && window.obsChanged()", completionHandler: nil) }
     /// Wi‑Fi changed (a phone paired, the lock started…): the window shows it now
     func wirelessChanged() { web?.evaluateJavaScript("window.wirelessChanged && window.wirelessChanged()", completionHandler: nil) }
 
@@ -119,7 +121,13 @@ final class CustomiseWindow: NSObject, WKScriptMessageHandlerWithReply, NSWindow
         case "host":
             // what this computer offers; Customise hides the rest (Windows answers with its own list)
             replyHandler(jsonString(["os": "mac", "name": app.wireless.macName,
-                                     "features": ["ax", "chromeProfiles", "vscode", "notifications", "media", "usb", "wifi"]]), nil)
+                                     "features": ["ax", "chromeProfiles", "vscode", "notifications", "media", "usb", "wifi", "obs"]]), nil)
+        case "obs":
+            replyHandler(jsonString(app.obs.status()), nil)
+        case "obsSet":
+            guard let s = body["data"] as? String, let d = try? JSONSerialization.jsonObject(with: Data(s.utf8)) as? [String: Any] else { replyHandler(nil, "bad settings"); return }
+            app.obs.set(d)
+            replyHandler(jsonString(app.obs.status()), nil)
         case "openAX":
             app.openAX(); replyHandler(true, nil)
         default:

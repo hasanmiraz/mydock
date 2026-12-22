@@ -74,6 +74,40 @@
 
   .t-note .in { align-items: flex-end; box-shadow: inset 5px 0 0 var(--kl); padding-left: calc(clamp(10px, 10cqmin, 18px) + 6px); }
   .t-note p { margin: 0; max-height: 100%; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--hi); font-size: clamp(12px, var(--ns, 13cqmin), 44px); line-height: 1.25; }
+
+  /* OBS Studio: the program's picture, recording, scenes, audio */
+  .t-obs { background: #000; }
+  .t-obs .in { padding: 0; }
+  .t-obs .fr { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; opacity: 0; transition: opacity .3s; }
+  .t-obs.live .fr { opacity: 1; }
+  .t-obs .ob { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 10px; padding: 6px 12px; background: rgba(0,0,0,.62); font-size: clamp(11px, 8cqh, 14px); color: var(--tx); font-variant-numeric: tabular-nums; }
+  .t-obs .ob .tc { flex: none; white-space: nowrap; }
+  .t-obs .ob .st { margin-left: auto; color: var(--mut); }
+  @container (max-width: 420px) { .t-obs .ob .sn { display: none; } }
+  @container (max-width: 260px) { .t-obs .ob .st { display: none; } }
+  .t-obs .om { position: absolute; inset: 0; display: grid; place-items: center; padding: 14px; text-align: center; color: var(--mut); font-size: 13px; }
+  .od { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--dim); }
+  .od.on { background: var(--red); } .od.pa { background: var(--warn); }
+  .tile .tc { font-weight: 700; color: var(--hi); font-variant-numeric: tabular-nums; }
+  .t-obs-rec .in { flex-direction: column; justify-content: space-between; gap: 6px; }
+  .t-obs-rec .hd { display: flex; align-items: center; gap: 8px; } .t-obs-rec .tc { font-size: clamp(14px, 16cqh, 30px); }
+  .t-obs-rec .rw { flex: 1; max-height: 64px; display: flex; gap: 3px; border-radius: 8px; overflow: hidden; }
+  .t-obs-rec .bt { flex: 1 1 0; position: relative; overflow: hidden; } .t-obs-rec .bt svg { width: clamp(18px, 28cqh, 28px); height: clamp(18px, 28cqh, 28px); }
+  .t-obs-rec .rb { flex-grow: 1.6; color: var(--red); } .t-obs-rec .rb.on { background: var(--red); color: #17120c; }
+  /* stopping takes a hold: the key fills while the finger stays */
+  .tile .bt .fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: rgba(0,0,0,.28); pointer-events: none; }
+  .tile .bt.hd .fill { width: 100%; transition: width 1s linear; }
+  .tile .bt .hint { position: absolute; inset: 0; display: grid; place-items: center; font-size: 12px; font-weight: 600; background: inherit; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .tile .bt.hn .hint { opacity: 1; }
+  .t-obs-scenes .ls { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); grid-auto-rows: minmax(38px, 1fr); gap: 3px; overflow: hidden; }
+  .t-obs-scenes .it { display: flex; align-items: center; padding: 0 10px; border-radius: 6px; background: var(--s2); color: var(--hi); font-size: 13px; min-width: 0; transition: background-color .2s; }
+  .t-obs-scenes .it.dn { background: var(--s3); } .t-obs-scenes .it.on { background: var(--k); color: var(--ki); font-weight: 600; }
+  .t-obs-audio .ls { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; overflow: hidden; }
+  .t-obs-audio .ar { flex: 1 1 0; max-height: 56px; min-height: 32px; display: flex; align-items: stretch; gap: 3px; }
+  .t-obs-audio .ar .bt { width: clamp(38px, 18cqw, 60px); } .t-obs-audio .ar .bt svg { width: 20px; height: 20px; } .t-obs-audio .ar .bt.m { background: var(--red); color: #17120c; }
+  .t-obs-audio .mt { position: relative; flex: 1; min-width: 0; border-radius: 4px; background: var(--s2); overflow: hidden; display: flex; align-items: center; padding: 0 10px; font-size: 13px; color: var(--hi); }
+  .t-obs-audio .mt i { position: absolute; inset: 0; background: var(--s3); transform-origin: 0 50%; transform: scaleX(0); will-change: transform; } /* scaled, not resized, and no tween: 8 redraws a second instead of 60, nothing laid out again */
+  .t-obs-audio .mt i.hot { background: #6b3a2c; } .t-obs-audio .mt span { position: relative; }
 </style>
 <script>
 // The tiles on the pages a person made in Customise. A tile is a key (drawn and handled by app.js) or a live widget here.
@@ -91,6 +125,10 @@
     note: S('<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>'),
     spk: S('<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6"/><path d="M18 6.5a7.5 7.5 0 0 1 0 11"/>'),
     spk0: S('<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 10l5 5M21 10l-5 5"/>'),
+    rec: S('<circle cx="12" cy="12" r="6.5" fill="currentColor"/>'), stop: S('<rect x="6.5" y="6.5" width="11" height="11" rx="1.5" fill="currentColor"/>'),
+    flag: S('<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>'),
+    mic: S('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>'),
+    mic0: S('<path d="M9 9V6a3 3 0 0 1 5.8-1M15 10v1a3 3 0 0 1-4.2 2.7M5.5 11a6.5 6.5 0 0 0 10.6 5M18.5 11a6.5 6.5 0 0 1-.5 2.4M12 17.5V21M4 4l16 16"/>'),
   };
 
   // ---------- what the computer last sent ----------
@@ -101,6 +139,38 @@
 
   // ---------- each kind of tile: its markup, what it listens to, and how it draws ----------
   const stat = (t) => t.stat || 'cpu';
+  // OBS: what the computer last sent, the time on its clock, and what to say when it is not connected
+  const obs = () => data('obs') || {};
+  const hms = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return Math.floor(s / 3600) + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+  const running = (o) => o && o.on ? (o.paused ? o.ms : o.ms + Math.max(0, Date.now() - o.t)) : 0;
+  const OBS_SAYS = { off: 'Connecting to OBS…', connecting: 'Connecting to OBS…', noobs: 'OBS is not open, or its WebSocket server is off (OBS: Tools → WebSocket Server Settings)',
+    auth: 'OBS wants its WebSocket password: set it in Customise on the __KIND__' };
+  const obsOk = () => obs().state === 'on';
+  function obsMsg(el) { const m = el.querySelector('.om'); if (m) { m.hidden = obsOk(); set(m, OBS_SAYS[obs().state] || OBS_SAYS.off); } }
+  // the picture: one JPEG at a time, while the tile is on screen and nothing covers it; the computer says how long to wait
+  const frameOn = (el) => el.isConnected && el._p && el._p.vis && document.visibilityState !== 'hidden' && !mydock.covered() && obsOk();
+  async function frames(el) {
+    if (el._run || !frameOn(el)) return;
+    el._run = true;
+    const img = el.querySelector('.fr');
+    while (frameOn(el)) {
+      let wait = 2000;
+      try {
+        const w = Math.round(el.clientWidth * Math.min(2, window.devicePixelRatio || 1));
+        const r = await fetch('/obs/frame.jpg?w=' + Math.max(64, w), { cache: 'no-store' });
+        wait = Math.max(0, +r.headers.get('X-Wait') || 0);
+        if (r.ok) {
+          const u = URL.createObjectURL(await r.blob()), old = img._u;
+          img._u = u; img.src = u;
+          if (old) setTimeout(() => URL.revokeObjectURL(old), 1000);
+          el.classList.add('live');
+        } else wait = Math.max(wait, 1000);
+      } catch (e) { wait = 2000; }
+      if (mydock.quiet()) wait = Math.max(wait, 1000); // nobody is looking closely: one a second will do
+      await new Promise((ok) => setTimeout(ok, wait));
+    }
+    el._run = false;
+  }
   const colour = (c) => { if (!c) return ''; const x = mydock.tint(c); return ' style="--k:' + x.c + ';--kl:' + x.lit + ';--ki:' + x.ink + '"'; };
   const KINDS = {
     clock: { body: () => '<b></b><span></span>', on: [], draw(el) {
@@ -161,6 +231,47 @@
       const d = data('running-apps'), l = (d && d.apps) || [];
       html(el.querySelector('.ls'), l.map((a) => '<div class="it' + (a.active ? ' a' : '') + (a.hidden ? ' h' : '') + '" data-p="' + (a.pid * 1000 + 1) + '" title="' + esc(a.name) + '">' + (a.icon ? '<img alt="' + esc(a.name) + '" src="' + esc(a.icon) + '">' : mydock.icon(mydock.anyIcon(a.name))) + '</div>').join(''));
     } },
+    obs: { body: () => '<img class="fr" alt=""><div class="ob"><i class="od"></i><b class="tc"></b><span class="el sn"></span><span class="el st"></span></div><div class="om"></div>',
+      on: ['obs'], want: 'obs', tick: true, draw(el) {
+        const o = obs(), r = o.rec || {}, s = o.stats || {}, dot = el.querySelector('.od');
+        obsMsg(el); el.classList.toggle('live', obsOk() && el.classList.contains('live'));
+        dot.classList.toggle('on', !!r.on && !r.paused); dot.classList.toggle('pa', !!r.on && !!r.paused);
+        set(el.querySelector('.tc'), r.on ? hms(running(r)) : 'Not recording');
+        set(el.querySelector('.sn'), o.scene || '');
+        set(el.querySelector('.st'), s.fps ? [s.fps + ' fps', (s.drop || 0) + '% dropped', s.disk + ' GB free'].join(' · ') : '');
+        frames(el);
+      } },
+    'obs-rec': { body: () => '<div class="hd"><i class="od"></i><b class="tc"></b></div><div class="rw">' +
+        '<div class="bt rb"><i class="fill"></i><span class="ic"></span><span class="hint">Hold to stop</span></div><div class="bt pz" data-o="3"></div><div class="bt ch" data-o="4">' + IC.flag + '</div></div><div class="om"></div>',
+      on: ['obs'], want: 'obs', tick: true, draw(el) {
+        const o = obs(), r = o.rec || {}, rb = el.querySelector('.rb'), dot = el.querySelector('.od'), ok = obsOk() && o.control !== false;
+        obsMsg(el); el.querySelector('.rw').classList.toggle('off', !ok);
+        dot.classList.toggle('on', !!r.on && !r.paused); dot.classList.toggle('pa', !!r.on && !!r.paused);
+        set(el.querySelector('.tc'), r.on ? hms(running(r)) + (r.paused ? ' · Paused' : '') : 'Not recording');
+        rb.classList.toggle('on', !!r.on);
+        // start with a tap; stopping takes a hold, so a stray touch cannot end a recording
+        if (r.on) { rb.dataset.hold = '2'; delete rb.dataset.o; } else { rb.dataset.o = '1'; delete rb.dataset.hold; }
+        html(rb.querySelector('.ic'), r.on ? IC.stop : IC.rec);
+        const pz = el.querySelector('.pz'); html(pz, r.paused ? IC.play : IC.pause); pz.classList.toggle('off', !r.on);
+        el.querySelector('.ch').classList.toggle('off', !r.on);
+      } },
+    'obs-scenes': { body: () => '<div class="ls"></div><div class="om"></div>', on: ['obs'], want: 'obs', draw(el) {
+      const o = obs(), l = o.scenes || [], ok = o.control !== false;
+      obsMsg(el);
+      html(el.querySelector('.ls'), l.map((n, i) => '<div class="it' + (n === o.scene ? ' on' : '') + (ok ? '' : ' off') + '" data-o="' + (100 + i) + '"><span class="el">' + esc(n) + '</span></div>').join(''));
+    } },
+    'obs-audio': { body: () => '<div class="ls"></div><div class="om"></div>', on: ['obs', 'obs-meters'], want: 'obs', draw(el) {
+      const o = obs(), l = o.audio || [], lv = data('obs-meters') || {}, ok = o.control !== false, ls = el.querySelector('.ls');
+      obsMsg(el);
+      const sig = JSON.stringify([l, ok]);
+      if (ls._s !== sig) {
+        ls._s = sig;
+        ls.innerHTML = l.map((a, i) => '<div class="ar"><div class="mt"><i></i><span class="el">' + esc(a.n) + '</span></div><div class="bt' + (a.m ? ' m' : '') + (ok ? '' : ' off') + '" data-o="' + (200 + i) + '">' +
+          (a.m ? IC.mic0 : a.k === 'mic' ? IC.mic : IC.spk) + '</div></div>').join('');
+      }
+      l.forEach((a, i) => { const m = ls.children[i] && ls.children[i].querySelector('.mt i'); if (!m) return;
+        const db = a.m ? -60 : (lv[a.n] == null ? -60 : lv[a.n]); m.style.transform = 'scaleX(' + ((db + 60) / 60).toFixed(3) + ')'; m.classList.toggle('hot', db > -9); });
+    } },
     note: { body: (t) => '<p' + (t.size ? ' style="--ns:' + (t.size === 'large' ? 22 : 8) + 'cqmin"' : '') + '>' + esc(t.text) + '</p>', on: [], draw() {} },
     space: { body: () => '', on: [], draw() {} },
   };
@@ -211,7 +322,7 @@
       return '<div class="tile t-' + (KINDS[t.type] ? t.type : 'space') + '"' + colour(t.color) + '><div class="in">' + K.body(t) + '</div></div>';
     }).join('') : '<div class="none">This page is empty. Add tiles to it in MyDock’s Customise window on the __KIND__.</div>';
     p.tiles = [];
-    list.forEach((t, i) => { const el = p.grid.children[i]; el._t = t; if (t.type !== 'key' && KINDS[t.type]) p.tiles.push({ el, t, k: KINDS[t.type] }); });
+    list.forEach((t, i) => { const el = p.grid.children[i]; el._t = t; el._p = p; if (t.type !== 'key' && KINDS[t.type]) p.tiles.push({ el, t, k: KINDS[t.type] }); });
     p.wants = new Set(p.tiles.map((x) => x.k.want).filter(Boolean));
     p.fit = '';
     fit(p);
@@ -245,23 +356,27 @@
     for (const e of es) { const p = e.target._p; if (!p || p.vis === e.isIntersecting) continue; p.vis = e.isIntersecting; if (p.vis) draw(p); }
     poll();
   });
-  const on = { apps: 0, clip: 0 };
+  const on = { apps: 0, clip: 0, obs: 0 };
   function poll() {
-    for (const [k, ms] of [['apps', 8000], ['clip', 30000]]) {
-      const want = document.visibilityState !== 'hidden' && [...pages.values()].some((p) => p.vis && p.wants.has(k));
+    for (const [k, ms] of [['apps', 8000], ['clip', 30000], ['obs', 8000]]) {
+      const want = document.visibilityState !== 'hidden' && !(k === 'obs' && mydock.covered()) && [...pages.values()].some((p) => p.vis && p.wants.has(k)); // OBS: nothing under the lock cover or the rest clock
       if (want && !on[k]) { mydock.act(k, 9); on[k] = setInterval(() => mydock.act(k, 9), ms); }
       if (!want && on[k]) { clearInterval(on[k]); on[k] = 0; }
     }
   }
   document.addEventListener('visibilitychange', () => { poll(); if (document.visibilityState !== 'hidden') drawAll(); });
   (function minute() { drawAll(); setTimeout(minute, 60000 - (Date.now() % 60000) + 50); })();
+  // tiles that count the time (OBS's recording) are drawn every second, and only while on screen
+  let wasCovered = false;
+  setInterval(() => { if (mydock.covered() !== wasCovered) { wasCovered = !wasCovered; poll(); } if (document.visibilityState === 'hidden' || mydock.covered()) return; for (const p of pages.values()) if (p.vis) for (const x of p.tiles) if (x.k.tick) { try { x.k.draw(x.el, x.t); } catch (e) { console.error(e); } } }, 1000);
 
   const seen = {}; let quietN = 0, late = false;
   mydock.on('push', (p) => {
     push = p;
-    for (const k of ['running-apps-weather', 'running-apps', 'clipboard', 'media', 'running-apps-stats']) {
+    for (const k of ['running-apps-weather', 'running-apps', 'clipboard', 'media', 'running-apps-stats', 'obs', 'obs-meters']) {
       if (p[k] === seen[k]) continue;
       seen[k] = p[k];
+      if (k === 'obs-meters' && mydock.covered()) continue; // 8 a second: none drawn where nobody sees them
       const d = data(k);
       if (k === 'media') { media = d ? Object.assign({}, d) : null; if (media && media.vol != null && !dragging && Date.now() > holdVol) vol = media.vol; }
       if (k === 'running-apps-stats' && d && d.at !== statAt) {
@@ -292,7 +407,7 @@
   }
   function wire(sec) {
     if (sec._w) return; sec._w = true;
-    const end = () => { if (press) { press.b.classList.remove('dn'); press = null; } };
+    const end = () => { if (press) { clearTimeout(press.hold); press.b.classList.remove('dn', 'hd'); press = null; } };
     sec.addEventListener('pointerdown', (e) => {
       if (e.button > 0 || press || dragging) return;
       const sl = e.target.closest('.sl');
@@ -304,7 +419,14 @@
         return;
       }
       const b = e.target.closest('.bt, .it');
-      if (b) { press = { b, x: e.clientX, y: e.clientY }; b.classList.add('dn'); }
+      if (b) {
+        press = { b, x: e.clientX, y: e.clientY };
+        b.classList.add('dn');
+        if (b.dataset.hold) { // a hold, for what cannot be undone: done when the key has filled
+          b.classList.add('hd');
+          press.hold = setTimeout(() => { if (!press || press.b !== b) return; press.held = true; b.classList.remove('hd', 'dn'); mydock.buzz(30); mydock.act('obs', +b.dataset.hold); }, 1000);
+        }
+      }
     });
     sec.addEventListener('pointermove', (e) => {
       if (dragging) { const sl = e.target.closest('.sl'); if (sl) slide(sl, e.clientX - grab); return; }
@@ -313,12 +435,17 @@
     }, { passive: true });
     const up = (ok) => () => {
       if (dragging) { dragging = false; holdVol = Date.now() + 700; sentAt = 0; sendVol(); return; }
-      const b = press && press.b, t = tap; end(); tap = null;
+      const b = press && press.b, t = tap, isHold = !!(press && press.hold), wasHeld = !!(press && press.held); end(); tap = null;
       if (t && ok) { mydock.buzz(12); slide(t.sl, t.x); holdVol = Date.now() + 700; return; }
       if (!b || !ok) return;
+      if (isHold) { // a hold key: done by its timer; let go too soon, it says what it takes
+        if (!wasHeld) { b.classList.add('hn'); clearTimeout(b._hn); b._hn = setTimeout(() => b.classList.remove('hn'), 1400); }
+        return;
+      }
       mydock.buzz(12);
       const d = b.dataset;
-      if (d.p) mydock.act('apps', +d.p);
+      if (d.o) mydock.act('obs', +d.o);
+      else if (d.p) mydock.act('apps', +d.p);
       else if (d.c) { mydock.act('clip', +d.c); b.classList.add('ok'); setTimeout(() => b.classList.remove('ok'), 700); }
       else if (d.n) {
         mydock.act('media', +d.n);

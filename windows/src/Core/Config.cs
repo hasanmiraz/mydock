@@ -44,8 +44,10 @@ public sealed class Config
     readonly string file = K.P("config.json");
 
     public static readonly string[] PageIds = ["shortcuts", "apps", "clipboard", "media"];
-    static readonly HashSet<string> actionTypes = ["app", "open", "command", "chrome", "vscode", "page", "media"];
-    static readonly HashSet<string> tileTypes = ["key", "clock", "weather", "stat", "media", "volume", "clipboard", "apps", "note", "space"];
+    static readonly HashSet<string> actionTypes = ["app", "open", "command", "chrome", "vscode", "page", "media", "obs"];
+    static readonly HashSet<string> tileTypes = ["key", "clock", "weather", "stat", "media", "volume", "clipboard", "apps", "note", "space",
+                                                 "obs", "obs-rec", "obs-scenes", "obs-audio"];
+    static readonly string[] obsDoes = ["record", "pause", "chapter", "stream", "replay", "scene", "mute"];
     static readonly HashSet<string> keyOnly = ["key"];
 
     public Config()
@@ -94,6 +96,8 @@ public sealed class Config
     // on the Running apps page, or on a page of the person's own
     public bool StatsOn => (J.B(Sec("apps")["stats"]) ?? true) || HasTile("stat");
     public bool WeatherOn => (J.B(Sec("apps")["weather"]) ?? true) || HasTile("weather");
+    /// a tile or key needs OBS (Obs.cs connects to it only then)
+    public bool ObsUsed => Keys.Concat(Tiles).Any(t => (J.S(t["type"]) ?? "").StartsWith("obs") || J.S(J.Obj(t["action"])?["type"]) == "obs");
     public bool NotificationsOn => J.B(Sec("phone")["notifications"]) ?? true;
     public bool WirelessOn => J.B(Sec("wireless")["on"]) ?? false;
 
@@ -187,6 +191,15 @@ public sealed class Config
                 act["page"] = p;
                 break;
             case "media": act["media"] = One(a["media"], ["play", "next", "prev", "up", "down", "mute"], "play"); break; // the phone sends the Media page's own action
+            case "obs": // OBS Studio: a scene to switch to or an audio input to mute, by its name in OBS
+                var o = One(a["obs"], obsDoes, "record");
+                act["obs"] = o;
+                if (o is "scene" or "mute")
+                {
+                    if (J.S(a["target"]) is not { Length: > 0 } target) return null;
+                    act["target"] = Cut(target, 200);
+                }
+                break;
         }
         return act;
     }

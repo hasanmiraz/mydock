@@ -51,6 +51,15 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .key .k-hold { position: absolute; top: 11px; right: 18px; width: 3px; height: 3px; border-radius: 2px; background: var(--dim); box-shadow: 5px 0 0 var(--dim), -5px 0 0 var(--dim); }
 .key.ran::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 3px var(--lit); animation: ran .6s forwards; }
 @keyframes ran { 40% { opacity: 1; } to { opacity: 0; } }
+/* an OBS key: a dot while what it does is on (red: recording, streaming, muted), and a hold that fills to stop */
+.key .k-live { position: absolute; top: clamp(7px, 9cqmin, 12px); left: clamp(7px, 9cqmin, 12px); width: 9px; height: 9px; border-radius: 50%; background: var(--red); opacity: 0; transition: opacity .25s; }
+.key.live .k-live { opacity: 1; }
+.key[data-o="scene"] .k-live, .key[data-o="pause"] .k-live { background: var(--lit); }
+.key[data-o="scene"].live { background: var(--s2); }
+.key .k-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: rgba(255,255,255,.08); pointer-events: none; }
+.key.filling .k-fill { width: 100%; transition: width 1s linear; }
+.key .k-hint { position: absolute; inset: 0; display: grid; place-items: center; font-size: clamp(11px, 11cqmin, 15px); font-weight: 600; color: var(--hi); background: var(--s3); opacity: 0; transition: opacity .2s; pointer-events: none; }
+.key.hinted .k-hint { opacity: 1; }
 #keys .empty { grid-column: 1 / -1; align-self: center; text-align: center; color: var(--mut); }
 
 /* the Mac is offline */
