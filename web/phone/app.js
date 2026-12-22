@@ -5,6 +5,8 @@
   const UI = '__UI__';
   const ICONS = /*ICONS*/null;
   const PREVIEW = /[?&]preview=1/.test(location.search);
+  // a tablet (600 or more across, the narrow way): a page's tablet layout, more rows and columns. The preview is told which it shows
+  let TABLET = !PREVIEW && Math.min(screen.width, screen.height) >= 600;
   const NATIVE = !PREVIEW && window.MyDockNative ? window.MyDockNative : null;
 
   // ---------- the bridge the pages use: mydock.on('push', cb) and mydock.act(kind, n) ----------
@@ -31,6 +33,7 @@
     hold(id, down) { if (!PREVIEW) holdQ = holdQ.then(() => fetch('/api/press?k=' + encodeURIComponent(id) + '&d=' + (down ? 1 : 0), { method: 'POST', keepalive: true }).catch(() => {})); },
     ui: {},                // drawing helpers the pages share
     preview: PREVIEW,
+    tablet: () => TABLET,
     buzz: (ms) => buzz(ms),
     icon: (name, cls) => icon(name, cls),
     anyIcon: (seed) => anyIcon(seed),
@@ -722,7 +725,7 @@
       let restT = 0;
       window.addEventListener('message', (e) => {
         if (e.origin !== location.origin || !e.data) return;
-        if (e.data.t === 'config') applyConfig(e.data.config);
+        if (e.data.t === 'config') { if ('tablet' in e.data) TABLET = !!e.data.tablet; applyConfig(e.data.config); }
         if (e.data.t === 'page') goTo(e.data.id, false);
         if (e.data.t === 'rest') { clearTimeout(restT); clock.start(true); restT = setTimeout(() => clock.stop(), 32000); }
       });

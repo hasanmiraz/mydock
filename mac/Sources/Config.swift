@@ -64,6 +64,24 @@ final class Config {
     // ---------- cleaning: whatever comes in, what is kept has the right shape ----------
     private static func cleanId(_ v: Any?) -> String { String(((v as? String) ?? "").lowercased().filter { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }.prefix(40)) }
     private static func num(_ v: Any?, _ lo: Int, _ hi: Int, _ dflt: Int) -> Int { max(lo, min(hi, (v as? Int) ?? dflt)) }
+    /// A page's layout on a tablet (PROTOCOL.md): more columns and rows than on the phone, and for a free page each tile's place
+    /// there, by its id: [x, y, w, h]. A tile without one is placed by the phone. Nil when there is none.
+    private static func cleanTablet(_ v: Any?, tiles: [[String: Any]], free: Bool, columns: Int, rows: Int) -> [String: Any]? {
+        guard let tb = v as? [String: Any] else { return nil }
+        let tc = num(tb["columns"], 1, free ? 24 : 12, columns), tr = num(tb["rows"], 1, free ? 16 : 8, rows)
+        var o: [String: Any] = ["columns": tc, "rows": tr]
+        guard free else { return o }
+        var at: [String: Any] = [:]
+        if let was = tb["at"] as? [String: Any] {
+            for t in tiles {
+                guard let id = t["id"] as? String, let a = was[id] as? [Any], a.count == 4 else { continue }
+                let x = num(a[0], 0, tc - 1, 0), y = num(a[1], 0, tr - 1, 0)
+                at[id] = [x, y, num(a[2], 1, tc - x, 1), num(a[3], 1, tr - y, 1)]
+            }
+        }
+        o["at"] = at
+        return o
+    }
     private static func one(_ v: Any?, _ of: [String], _ dflt: String) -> String { (v as? String).flatMap { of.contains($0) ? $0 : nil } ?? dflt }
     /// the known values that were given, in the usual order; all of them when nothing was given
     private static func some(_ v: Any?, _ of: [String]) -> [String] { (v as? [String]).map { g in of.filter { g.contains($0) } } ?? of }
@@ -150,6 +168,7 @@ final class Config {
                 var pg: [String: Any] = ["id": pid, "title": name.isEmpty ? "My page" : name, "enabled": on, "custom": true, "columns": cols, "rows": rows,
                                          "tiles": cleanTiles(g["tiles"], max: 48, only: tileTypes, columns: cols, rows: rows, free: free, seen: &seen)]
                 if free { pg["free"] = true }
+                if let tab = cleanTablet(g["tablet"], tiles: pg["tiles"] as? [[String: Any]] ?? [], free: free, columns: cols, rows: rows) { pg["tablet"] = tab }
                 pages.append(pg)
             }
         }

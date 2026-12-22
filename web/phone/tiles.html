@@ -184,20 +184,45 @@
     }
     return rows;
   }
-  // as many columns as the person chose; fewer on an upright phone, so the tiles keep a good shape
+  // a free page on a tablet: the tablet's places; a tile without one (added since) goes in the first room, row by row
+  function tabletPlaces(tiles, T) {
+    const C = T.columns, R = T.rows, at = T.at || {}, used = [], out = new Map();
+    const free = (x, y, w, h) => { if (x + w > C || y + h > R) return false; for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (used[j * C + i]) return false; return true; };
+    const take = (t, r) => { out.set(t, r); for (let j = r.y; j < r.y + r.h; j++) for (let i = r.x; i < r.x + r.w; i++) used[j * C + i] = 1; };
+    const later = [];
+    for (const t of tiles) { const a = at[t.id]; if (Array.isArray(a) && a.length === 4) take(t, { x: a[0], y: a[1], w: a[2], h: a[3] }); else later.push(t); }
+    for (const t of later) {
+      let r = null;
+      for (const [w, h] of [[Math.min(C, t.w || 1), Math.min(R, t.h || 1)], [1, 1]]) {
+        for (let y = 0; !r && y + h <= R; y++) for (let x = 0; !r && x + w <= C; x++) if (free(x, y, w, h)) r = { x, y, w, h };
+        if (r) break;
+      }
+      if (r) take(t, r); // no room left: not shown on the tablet
+    }
+    return out;
+  }
+  // as many columns as the person chose; fewer on an upright phone, so the tiles keep a good shape. A tablet has the page's
+  // tablet layout; without one, a page that flows gets half as many columns and rows again, so its tiles stay about their size
   function fit(p) {
+    const T = mydock.tablet() && p.page.tablet && p.page.tablet.columns ? p.page.tablet : null;
     if (p.page.free) { // where the person put them, as they are on any screen
-      const C = p.page.columns || 12, R = p.page.rows || 4, sig = 'free' + C + 'x' + R;
+      const C = (T || p.page).columns || 12, R = (T || p.page).rows || 4, sig = 'free' + C + 'x' + R + (T ? 't' : '');
       if (sig === p.fit) return;
       p.fit = sig;
       p.grid.classList.add('free');
       p.grid.style.gridTemplate = 'repeat(' + R + ', minmax(0, 1fr)) / repeat(' + C + ', minmax(0, 1fr))';
-      for (const x of p.grid.children) if (x._t) { const t = x._t; x.style.gridColumn = ((t.x || 0) + 1) + ' / span ' + (t.w || 1); x.style.gridRow = ((t.y || 0) + 1) + ' / span ' + (t.h || 1); }
+      const places = T ? tabletPlaces(p.page.tiles, T) : null;
+      for (const x of p.grid.children) if (x._t) {
+        const t = x._t, r = places ? places.get(t) : { x: t.x || 0, y: t.y || 0, w: t.w || 1, h: t.h || 1 };
+        x.style.display = r ? '' : 'none'; if (!r) continue; // (a tile's own display would beat hidden)
+        x.style.gridColumn = (r.x + 1) + ' / span ' + r.w; x.style.gridRow = (r.y + 1) + ' / span ' + r.h;
+      }
       return;
     }
     p.grid.classList.remove('free');
     const cs = getComputedStyle(p.sec), w = p.sec.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), h = p.sec.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
-    const C = p.page.columns || 4, R = p.page.rows || 3, need = (c) => Math.max(pack(p.page.tiles, c), Math.ceil(C * R / c));
+    const big = mydock.tablet() && !T, C = T ? T.columns : big ? Math.min(12, Math.round((p.page.columns || 4) * 1.5)) : p.page.columns || 4;
+    const R = T ? T.rows : big ? Math.min(8, Math.round((p.page.rows || 3) * 1.5)) : p.page.rows || 3, need = (c) => Math.max(pack(p.page.tiles, c), Math.ceil(C * R / c));
     let cols = C;
     if (w > 0 && h > w && C > 1) {
       let best = Infinity;
@@ -244,7 +269,7 @@
         p = { sec, grid: sec.firstChild, tiles: [], wants: new Set(), vis: false };
         sec._p = p; pages.set(page.id, p); wire(sec); io.observe(sec);
       }
-      const sig = JSON.stringify([page.columns, page.rows, page.free, page.tiles]);
+      const sig = JSON.stringify([page.columns, page.rows, page.free, page.tiles, page.tablet, mydock.tablet()]);
       if (sig !== p.sig) { p.sig = sig; p.page = page; build(p); }
     }
     for (const [id, p] of pages) if (!ids.has(id)) { io.unobserve(p.sec); pages.delete(id); }

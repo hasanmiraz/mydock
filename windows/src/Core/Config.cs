@@ -116,6 +116,26 @@ public sealed class Config
     }
     /// a number as Swift's cast reads it: true and false count as 1 and 0
     static double? Dbl(JsonNode? v) => J.D(v) ?? (J.B(v) is bool b ? (b ? 1 : 0) : null);
+    /// A page's layout on a tablet (PROTOCOL.md): more columns and rows than on the phone, and for a free page each tile's place
+    /// there, by its id: [x, y, w, h]. A tile without one is placed by the phone. Null when there is none.
+    static JsonObject? CleanTablet(JsonNode? v, JsonArray tiles, bool free, int cols, int rows)
+    {
+        if (v is not JsonObject tb) return null;
+        int tc = Num(tb["columns"], 1, free ? 24 : 12, cols), tr = Num(tb["rows"], 1, free ? 16 : 8, rows);
+        var o = new JsonObject { ["columns"] = tc, ["rows"] = tr };
+        if (!free) return o;
+        var at = new JsonObject();
+        if (tb["at"] is JsonObject was)
+            foreach (var t in tiles)
+                if (J.S(t?["id"]) is string id && was[id] is JsonArray a && a.Count == 4)
+                {
+                    int x = Num(a[0], 0, tc - 1, 0), y = Num(a[1], 0, tr - 1, 0);
+                    at[id] = new JsonArray(x, y, Num(a[2], 1, tc - x, 1), Num(a[3], 1, tr - y, 1));
+                }
+        o["at"] = at;
+        return o;
+    }
+
     static int Num(JsonNode? v, int lo, int hi, int dflt)
         => v is JsonValue j && j.TryGetValue<long>(out var l) ? (int)Math.Max(lo, Math.Min(hi, l)) : Dbl(v) is double d && d == Math.Floor(d) && Math.Abs(d) < 9.2e18 ? (int)Math.Max(lo, Math.Min(hi, d)) : dflt;
     static string One(JsonNode? v, string[] of, string dflt) => J.S(v) is string s && of.Contains(s) ? s : dflt;
@@ -242,6 +262,7 @@ public sealed class Config
                     ["tiles"] = CleanTiles(g["tiles"], 48, tileTypes, cols, seen, rows, free),
                 };
                 if (free) pg["free"] = true;
+                if (CleanTablet(g["tablet"], pg["tiles"]!.AsArray(), free, cols, rows) is JsonObject tab) pg["tablet"] = tab;
                 pages.Add(pg);
             }
         }

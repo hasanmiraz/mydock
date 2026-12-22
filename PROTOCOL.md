@@ -377,6 +377,12 @@ so what is stored and sent always has this shape (keys sorted when sent):
   upright screen too. A `key` tile has the fields and rules of a Shortcuts key. The others have `color`
   only when a valid one was given (without it the phone page uses the accent); `stat` has `stat` ∈ `cpu gpu mem net` (`cpu`);
   `note` has `text` (cut to 500) and `size`, only when `small` or `large`.
+- `tablet` (optional, kept only when an object): the page on a tablet, which the phone page takes to be a screen 600 or more CSS px across
+  its narrow side. `columns` 1–24 on a free page, else 1–12 (the page's own), `rows` 1–16, else 1–8 (the page's own). On a free page also `at`: each tile's place there
+  by its `id`, `[x, y, w, h]` with the same bounds as above against the tablet's columns and rows; places of tiles not on the page
+  are dropped. A tile without one gets the first room, row by row (its size, else one cell; none left: not shown on the tablet). A
+  page without `tablet` is drawn on a tablet as on a phone, except that a page that flows gets half as many columns and rows again
+  (up to 12 and 8), so its tiles stay about their size. Customise edits it with the page's Phone / Tablet switch.
 - `look.accent`: the accent of the phone's pages and of the Customise window, by the same colour rule (else `#f2ede4`).
   `look.names` (false): keys show their names under their icons. A key shows its app's own icon, or its symbol in the
   accent; its `color` is kept but not drawn.
