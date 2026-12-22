@@ -43,13 +43,27 @@ final class AppAudio {
     init(hub: Hub) { self.hub = hub }
 
     // ---------- from the phone (main) ----------
-    func act(_ n: Int) {
+    private let volLock = NSLock()
+    private var volumes: [String: Int] = [:] // a slider's latest value, not yet set (volLock)
+
+    /// key: the app the phone meant. Its place in the list can have changed since the phone drew it; then the app is
+    /// found by its key, and a tap for an app that has gone does nothing
+    func act(_ n: Int, key: String? = nil) {
         want()
         if n == 9 { return }
-        let a = n / 100000, i = n / 1000 % 100, code = n % 1000
-        guard a >= 1, [1, 2, 3, 6].contains(code) || (100...200).contains(code) else { return }
+        let a0 = n / 100000, i = n / 1000 % 100, code0 = n % 1000
+        guard a0 >= 1, [1, 2, 3, 6].contains(code0) || (100...200).contains(code0) else { return }
+        // a slider sends many while it moves: only the latest waits, so it never lags behind the finger
+        let vk = "\(a0)/\(i)/\(key ?? "")"
+        if code0 >= 100 {
+            volLock.lock(); let waiting = volumes[vk] != nil; volumes[vk] = code0; volLock.unlock()
+            if waiting { return }
+        }
         q.async {
-            guard a <= self.shown.count else { return }
+            var a = a0, code = code0
+            if code >= 100 { self.volLock.lock(); code = self.volumes.removeValue(forKey: vk) ?? code; self.volLock.unlock() }
+            if let key, a > self.shown.count || self.shown[a - 1].key != key { a = (self.shown.firstIndex { $0.key == key } ?? -1) + 1 }
+            guard a >= 1, a <= self.shown.count else { return }
             let app = self.shown[a - 1]
             if i > 0 { guard i <= app.items.count else { return }; self.doItem(app, app.items[i - 1], code) }
             else { self.doApp(app, code) }
@@ -114,7 +128,13 @@ final class AppAudio {
         for b in tabs.keys where !running.contains(where: { $0.bundleIdentifier == b }) { tabs.removeValue(forKey: b) }
         // listed while making sound, or with something that plays
         var l = apps.values.filter { $0.sound || !$0.items.isEmpty }
-        l.sort { $0.sound != $1.sound ? $0.sound : $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        // in the order they came: an app keeps its tab's place (sound coming and going does not move the tabs under a
+        // finger); new ones after them, by name
+        let was = Dictionary(shown.enumerated().map { ($1.key, $0) }, uniquingKeysWith: { a, _ in a })
+        l.sort {
+            let x = was[$0.key] ?? Int.max, y = was[$1.key] ?? Int.max
+            return x != y ? x < y : $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
+        }
         l = Array(l.prefix(24)).map { var x = $0; x.items = Array(x.items.prefix(12)); return x }
         shown = l
         var o: [String: Any] = ["apps": l.map { a -> [String: Any] in

@@ -187,7 +187,7 @@ public sealed class App
                 case "/api/act/pick": Pf.Act("pick", n); break;
                 case "/api/act/media": Pf.Act("media", n); break;
                 case "/api/act/audio":
-                    if (n == 9 || !Pf.Locked) Audio?.Act(n); else Log.W($"app audio: refused, the {Pf.Kind} is locked");
+                    if (n == 9 || !Pf.Locked) Audio?.Act(n, r.Q("k")); else Log.W($"app audio: refused, the {Pf.Kind} is locked");
                     break;
                 default: c.Fail(404, "no such thing"); return;
             }

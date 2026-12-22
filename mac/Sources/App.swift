@@ -208,7 +208,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             case "/api/act/clip": clip.act(n)
             case "/api/act/pick": pick.act(n)
             case "/api/act/media": media.act(n)
-            case "/api/act/audio": if n == 9 || !macLocked() { audio.act(n) } else { log("app audio: refused, the Mac is locked") }
+            case "/api/act/audio": if n == 9 || !macLocked() { audio.act(n, key: r.q("k")) } else { log("app audio: refused, the Mac is locked") }
             default: c.fail(404, "no such thing"); return
             }
             c.ok(); return

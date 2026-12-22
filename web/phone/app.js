@@ -24,7 +24,8 @@
       if (ev === 'config') { cfgSubs.push(cb); if (cfg && strip) cb(cfg); }
     },
     // in the Customise preview, only "the page is on screen" and list refreshes go to the Mac
-    act(kind, n) { if (PREVIEW && !(n === 9 || (kind === 'pick' && (n === 3 || n === 4)))) return; if (n === 9) asked[kind] = Date.now(); post('/api/act/' + kind + '?n=' + (n | 0)); },
+    // k: what the page meant (an app's key), for a computer whose list may have moved on since the page drew it
+    act(kind, n, k) { if (PREVIEW && !(n === 9 || (kind === 'pick' && (n === 3 || n === 4)))) return; if (n === 9) asked[kind] = Date.now(); post('/api/act/' + kind + '?n=' + (n | 0) + (k ? '&k=' + encodeURIComponent(k) : '')); },
     run(id) { if (!PREVIEW) post('/api/press?k=' + encodeURIComponent(id)); },
     ui: {},                // drawing helpers the pages share
     preview: PREVIEW,

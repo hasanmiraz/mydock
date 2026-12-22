@@ -55,15 +55,25 @@ public sealed class AppAudio
 
     public AppAudio(Hub hub, IAudioSource src) { this.hub = hub; this.src = src; }
 
-    public void Act(int n)
+    readonly Dictionary<(int a, int i, string? key), int> volumes = new(); // a slider's latest value, not yet set (lock it)
+
+    /// key: the app the phone meant. Its place in the list can have changed since the phone drew it; then the app is
+    /// found by its key, and a tap for an app that has gone does nothing
+    public void Act(int n, string? key = null)
     {
         if (n == 9) { Want(); return; }
         int a = n / 100000, i = n / 1000 % 100, code = n % 1000;
         if (a < 1 || !(code is 1 or 2 or 3 or 6 || code is >= 100 and <= 200)) return;
         Want();
+        if (code >= 100) // a slider sends many while it moves: only the latest waits, so it never lags behind the finger
+        {
+            lock (volumes) { var t = (a, i, key); var waiting = volumes.ContainsKey(t); volumes[t] = code; if (waiting) return; }
+        }
         q.Post(() =>
         {
-            if (a > shown.Count) return;
+            if (code >= 100) lock (volumes) { var t = (a, i, key); code = volumes[t]; volumes.Remove(t); }
+            if (key != null && (a > shown.Count || shown[a - 1].Key != key)) a = shown.FindIndex(x => x.Key == key) + 1;
+            if (a < 1 || a > shown.Count) return;
             var app = shown[a - 1];
             var item = i == 0 ? null : i <= app.Items.Count ? app.Items[i - 1] : null;
             if (i > 0 && item == null) return;
@@ -94,8 +104,10 @@ public sealed class AppAudio
     {
         List<AudioApp> l;
         try { l = src.List(); } catch (Exception e) { Log.W("app audio: " + e.Message); return; }
-        // the ones making sound first, then by name; at most 24 apps of 12 items
-        l = l.OrderByDescending(x => x.Sound).ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase).Take(24).ToList();
+        // in the order they came: an app keeps its tab's place (sound coming and going does not move the tabs under a
+        // finger); new ones after them, by name; at most 24 apps of 12 items
+        var was = shown.Select((x, k) => (x.Key, k)).ToDictionary(p => p.Key, p => p.k);
+        l = l.OrderBy(x => was.TryGetValue(x.Key, out var k) ? k : int.MaxValue).ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase).Take(24).ToList();
         foreach (var x in l) if (x.Items.Count > 12) x.Items = x.Items.Take(12).ToList();
         shown = l;
         var o = Json(l, src.Hint);

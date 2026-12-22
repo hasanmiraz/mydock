@@ -64,9 +64,9 @@
   #md .tab img, #md .tab .ic { width: 22px; height: 22px; flex: none; border-radius: 5px; }
   #md .tab .ic { display: grid; place-items: center; color: var(--lit); } #md .tab .ic svg { width: 18px; height: 18px; }
   #md .tab span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #md .eq { flex: none; display: flex; align-items: flex-end; gap: 2px; height: 12px; } #md .eq i { width: 3px; background: var(--lit); animation: eq 1s infinite alternate; }
+  #md .eq { flex: none; display: flex; align-items: flex-end; gap: 2px; height: 12px; } #md .eq i { width: 3px; height: 12px; background: var(--lit); transform-origin: 50% 100%; animation: eq 1.2s steps(3, jump-none) infinite alternate; will-change: transform; } /* a few steps a second, not every frame */
   #md .eq i:nth-child(2) { animation-delay: -.4s; } #md .eq i:nth-child(3) { animation-delay: -.7s; }
-  @keyframes eq { from { height: 3px; } to { height: 12px; } }
+  @keyframes eq { from { transform: scaleY(.25); } to { transform: scaleY(1); } } /* the size, not the height: no layout each frame */
   #md .ap { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--gap); overflow-y: auto; scrollbar-width: none; }
   #md .ap::-webkit-scrollbar { display: none; }
   #md .ah { flex: none; display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: var(--r); background: var(--s1); }
@@ -321,7 +321,7 @@
   AP.addEventListener('pointerup', (ev) => {
     const p = ap; ap = null; if (!p) return;
     ev.stopPropagation(); p.b.classList.remove('dn'); mydock.buzz(12);
-    mydock.act('audio', +p.b.dataset.n);
+    mydock.act('audio', +p.b.dataset.n, cur);
   });
   // a tab's sliders: the app's volume, or a browser tab's
   let vdrag = null, vsent = 0, vT = 0;
@@ -330,7 +330,7 @@
     local[n] = v; holdUntil[n] = Date.now() + 1500;
     el.querySelector('.fi').style.width = v + '%'; el.querySelector('.kn').style.left = el.querySelector('.gr').style.left = v + '%'; el.querySelector('span').textContent = v + '%';
     clearTimeout(vT);
-    const go = () => { vsent = Date.now(); mydock.act('audio', n + 100 + v); };
+    const go = () => { vsent = Date.now(); mydock.act('audio', n + 100 + v, cur); };
     if (now || Date.now() - vsent > 80) go(); else vT = setTimeout(go, 80);
   }
   AP.addEventListener('pointerdown', (ev) => {

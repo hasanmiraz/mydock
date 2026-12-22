@@ -254,7 +254,7 @@ Every app with sound, for the Media page's tabs. Sent only while the Media page 
   "items":[{"title":"Lo-fi beats - YouTube","sub":"","can":"pvm","playing":true,"vol":80,"muted":false}]}],
  "hint":"To see Google Chrome’s tabs: in Google Chrome, View → Developer → Allow JavaScript from Apple Events"}
 ```
-- `apps`: at most 24, those making sound first, then by name. An app is listed while it makes sound or has an item.
+- `apps`: at most 24, in the order they were first listed (an app keeps its place while it stays), new ones by name. An app is listed while it makes sound or has an item.
   `key` its id; `icon` an id for `/appicon?b=` or `""`; `sound` it is making sound now; `vol` 0–100 and `muted` its own (`null`:
   the computer cannot set them for it).
 - `items`: at most 12: what plays in the app (a track, a browser tab). `can`: `p` play/pause, `n` next, `b` previous, `v` volume,
@@ -328,7 +328,9 @@ as a file in the screenshots folder, named `Clipboard picture <yyyy-MM-dd at HH.
 **audio** — `9` the Media page is on screen (keeps `media-apps` fresh for 25 s; the page repeats it every 8 s while `media.apps` is
 on). Else `n = app * 100000 + item * 1000 + code`: `app` 1-based in the list last sent, `item` 0 for the app itself or 1-based in
 its items; `code` `1` play/pause, `2` next, `3` previous, `6` mute on/off, `100…200` volume 0…100 %. The app's own `1`–`3` go to
-its first item. Refused while the computer is locked (except 9). After an action the list is sent again.
+its first item. With `&k=<app key>` the app is the one with that key, wherever it now is in the list (nothing if it has gone);
+the page always sends it. Volumes sent faster than they can be set are merged: only the latest is set. Refused while the computer
+is locked (except 9). After an action the list is sent again.
 
 **media** — `1` play/pause, `2` next, `3` previous, `4` volume up, `5` volume down (Mac: sixteenths), `6` mute on/off,
 `1000…1100` volume 0…100 %. Setting a volume above 0 unmutes.

@@ -23,26 +23,45 @@ public sealed class AudioSessions : IAudioSource
 
     sealed record AppTag(List<ISimpleAudioVolume> Vols);
 
+    /// a Windows call that answers later, waited for no longer than ms: an app that stops answering its media session
+    /// must not stop this list for good
+    static T? Wait<T>(Windows.Foundation.IAsyncOperation<T> op, int ms)
+    {
+        var t = op.AsTask();
+        try { if (t.Wait(ms)) return t.Result; } catch { }
+        Log.W($"app audio: no answer in {ms} ms");
+        return default;
+    }
+    static void Free(object? o) { if (o != null && Marshal.IsComObject(o)) Marshal.ReleaseComObject(o); }
+
+    readonly List<object> sessions = []; // the last list's audio sessions: kept for Do, let go when the next list is made
+
     public List<AudioApp> List()
     {
+        // List and Do take turns on one queue, and Do acts on the latest list only: the one before is done with
+        foreach (var o in sessions) Free(o);
+        sessions.Clear();
         var apps = new Dictionary<string, AudioApp>(StringComparer.OrdinalIgnoreCase);
         var exes = new Dictionary<string, AudioApp>(StringComparer.OrdinalIgnoreCase); // "spotify.exe" → its app
         en ??= N.Com<IMMDeviceEnumerator>(new Guid("BCDE0395-E52F-467C-8E3D-C4579291692E"));
         if (en != null && en.GetDefaultAudioEndpoint(0 /* render */, 1 /* multimedia */, out var dev) == 0 && dev != null)
         {
+            object? mo = null; IAudioSessionEnumerator? se = null;
             try
             {
                 var iid = typeof(IAudioSessionManager2).GUID;
-                if (dev.Activate(ref iid, 0x17 /* CLSCTX_ALL */, IntPtr.Zero, out var mo) == 0 && mo is IAudioSessionManager2 sm && sm.GetSessionEnumerator(out var se) == 0)
+                if (dev.Activate(ref iid, 0x17 /* CLSCTX_ALL */, IntPtr.Zero, out mo) == 0 && mo is IAudioSessionManager2 sm && sm.GetSessionEnumerator(out se) == 0)
                 {
                     se.GetCount(out var count);
                     for (int i = 0; i < count; i++)
                     {
-                        if (se.GetSession(i, out var so) != 0 || so is not IAudioSessionControl2 sc) continue;
+                        if (se.GetSession(i, out var so) != 0 || so == null) continue;
+                        sessions.Add(so);
+                        if (so is not IAudioSessionControl2 sc) continue;
                         if (sc.IsSystemSoundsSession() == 0 || sc.GetState(out var state) != 0 || state == 2 /* expired */) continue;
                         if (sc.GetProcessId(out var pid) != 0 || pid == 0) continue;
                         var (key, name, exe) = Proc(pid);
-                        if (key.Length == 0) continue;
+                        if (key.Length == 0 || exe.Equals("audiodg.exe", StringComparison.OrdinalIgnoreCase)) continue; // Windows' own sound service, not an app
                         var vol = (ISimpleAudioVolume)so;
                         float peak = 0;
                         try { ((IAudioMeterInformation)so).GetPeakValue(out peak); } catch { }
@@ -60,12 +79,13 @@ public sealed class AudioSessions : IAudioSource
                 }
             }
             catch (Exception e) { Log.W("app audio: sessions: " + e.Message); }
+            finally { Free(se); Free(mo); Free(dev); } // made anew each time: let them go now, not when .NET gets round to it
         }
         // what plays, from the media sessions
         try
         {
-            mgr ??= GlobalSystemMediaTransportControlsSessionManager.RequestAsync().AsTask().GetAwaiter().GetResult();
-            foreach (var s in mgr.GetSessions())
+            mgr ??= Wait(GlobalSystemMediaTransportControlsSessionManager.RequestAsync(), 3000);
+            foreach (var s in mgr?.GetSessions() ?? [])
             {
                 var id = s.SourceAppUserModelId ?? "";
                 if (id.Length == 0) continue;
@@ -78,7 +98,7 @@ public sealed class AudioSessions : IAudioSource
                 var it = new AudioItem { Tag = s };
                 try
                 {
-                    var mp = s.TryGetMediaPropertiesAsync().AsTask().GetAwaiter().GetResult();
+                    var mp = Wait(s.TryGetMediaPropertiesAsync(), 500);
                     it.Title = mp?.Title ?? ""; it.Sub = string.Join(" — ", new[] { mp?.Artist, mp?.AlbumTitle }.Where(x => !string.IsNullOrEmpty(x)));
                 }
                 catch { }
@@ -131,9 +151,9 @@ public sealed class AudioSessions : IAudioSource
         {
             _ = code switch
             {
-                1 => s.TryTogglePlayPauseAsync().AsTask().GetAwaiter().GetResult(),
-                2 => s.TrySkipNextAsync().AsTask().GetAwaiter().GetResult(),
-                3 => s.TrySkipPreviousAsync().AsTask().GetAwaiter().GetResult(),
+                1 => Wait(s.TryTogglePlayPauseAsync(), 1500),
+                2 => Wait(s.TrySkipNextAsync(), 1500),
+                3 => Wait(s.TrySkipPreviousAsync(), 1500),
                 _ => false,
             };
             return;
