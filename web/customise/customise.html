@@ -86,6 +86,7 @@
   .kk.fill { background: var(--kc); color: var(--kci); } .kk.fill .pic, .kk.fill kbd { color: var(--kci); }
   /* free placement: the grid's cells, where a tile can go */
   .kgrid.free { gap: 4px; } .kgrid.free .cell { border-radius: 4px; background: #121110; }
+  .kgrid.own .kk > span, .kgrid.own .kk kbd { white-space: normal; text-align: center; text-wrap: balance; overflow-wrap: break-word; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; } /* small keys: two lines, not Sel… */
   .kgrid.free .kk { z-index: 1; touch-action: none; } .kgrid.free .kk.moving { opacity: .75; z-index: 2; } .kgrid.free .kk.bad { box-shadow: inset 0 0 0 2px var(--red); }
   .seg { display: flex; gap: 4px; } .seg .btn.on { background: var(--acc); color: var(--ink); }
   .kk.sp { background: none; box-shadow: inset 0 0 0 1px var(--s2); color: var(--mut); } .kk.sp .pic { color: var(--mut); }
@@ -541,7 +542,7 @@
       const wd = p && k.type !== 'key', src = wd ? '' : keyImg(k), a = k.action || {};
       const show = !wd && Array.isArray(k.show) && k.show.length ? k.show : null, look = wd ? '' : (k.shape ? ' s-' + k.shape : '') + (k.fill ? ' fill' : '');
       const fill = !wd && k.fill ? ';--kc:' + tint(k.color || draft.look.accent).c + ';--kci:' + tint(k.color || draft.look.accent).ink : '';
-      const keys = !wd && a.type === 'keys' && a.keys && (!show || show.includes('keys')) ? '<kbd>' + esc(kbText(a.keys)) + '</kbd>' : '';
+      const keys = !wd && a.type === 'keys' && a.keys && (!show || show.includes('keys')) ? '<kbd>' + esc(kbText(a.keys)).replace(/\+/g, '+<wbr>') + '</kbd>' : '';
       const picOn = wd || !show || show.includes('icon'), nameOn = wd || !show || show.includes('label');
       return '<div class="kk' + look + (k.id === sel ? ' sel' : '') + (wd ? k.type === 'space' ? ' sp' : ' wd' : '') + '" draggable="' + !free + '" data-i="' + i + '" style="' + (wd && k.color ? '--kl:' + tint(k.color).lit : '') + fill + at(k) + '">' +
         (picOn ? (src ? '<i class="pic"><img class="ki" alt="" draggable="false" src="' + esc(src) + '"></i>' : pic(wd ? (TILES[k.type] || TILES.space)[1] : k.icon)) : '') +

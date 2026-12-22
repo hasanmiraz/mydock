@@ -208,7 +208,7 @@
     if (k.fill) { const c = tint(k.color); style = (style ? style + ';' : '') + '--kc:' + c.c + ';--kci:' + c.ink; }
     const keys = a.keys && show && show.includes('keys') ? '<span class="k-keys">' + keysHtml(a.keys) + '</span>' : '';
     return '<div class="key' + (src ? ' img' : '') + look + (cls ? ' ' + cls : '') + '" data-id="' + esc(k.id) + '" data-t="' + esc(t) + '"' + (b ? ' data-b="' + esc(b) + '"' : '') +
-      (a.page ? ' data-go="' + esc(a.page) + '"' : '') + (a.media ? ' data-m="' + esc(a.media) + '"' : '') + (a.hold ? ' data-h="1"' : '') +
+      (a.page ? ' data-go="' + esc(a.page) + '"' : '') + (a.media ? ' data-m="' + esc(a.media) + '"' : '') + (a.hold ? ' data-h="1"' : t === 'keys' && REPEATS.test(String(a.keys || '').trim()) ? ' data-r="1"' : '') +
       ' role="button" aria-label="' + esc(k.label || a.keys) + '"' + (style ? ' style="' + style + '"' : '') + '><div class="k-in">' +
       (on('icon') ? '<span class="k-pic">' + (src ? '<img class="k-app" alt="" decoding="async" draggable="false" src="' + esc(src) + '">' : '') + icon(sym, SOLID.has(sym) ? 'k-icon fl' : 'k-icon') + '</span>' : '') +
       (k.label && on('label') ? '<span class="k-label">' + esc(k.label) + '</span>' : '') + keys + '</div>' + (hold ? '<i class="k-hold"></i>' : '') + (b ? '<i class="k-on"></i>' : '') + '</div>';
@@ -219,13 +219,18 @@
       home: '↖', end: '↘', pageup: '⇞', pagedown: '⇟', up: '↑', down: '↓', left: '←', right: '→', insert: 'Ins' }
     : { mod: 'Ctrl', ctrl: 'Ctrl', alt: 'Alt', shift: 'Shift', cmd: 'Win', enter: 'Enter', tab: 'Tab', space: 'Space', esc: 'Esc', backspace: 'Backspace', delete: 'Del',
       home: 'Home', end: 'End', pageup: 'PgUp', pagedown: 'PgDn', up: '↑', down: '↓', left: '←', right: '→', insert: 'Ins' };
+  const ARROW = { up: 'arrow-up', down: 'arrow-down', left: 'arrow-left', right: 'arrow-right' };
+  // keys that go again while held, as on a keyboard; not a shortcut (a long press must not close ten tabs)
+  const REPEATS = /^((ctrl|alt|shift|cmd|mod)\+)*(up|down|left|right|pageup|pagedown|backspace|delete)$/;
   const ORDER = MAC ? ['ctrl', 'alt', 'shift', 'cmd', 'mod'] : ['mod', 'ctrl', 'alt', 'shift', 'cmd']; // the order each one's menus write them in
   function keysHtml(binding) {
     return String(binding).split(' ').filter((s) => !/^\d+ms$/.test(s)).map((s) => {
       const p = s.split('+'), key = /^(mod|ctrl|alt|shift|cmd)$/.test(p[p.length - 1]) ? null : p.pop();
       const mods = ORDER.filter((m) => p.includes(m)).map((m) => KEYNAME[m]);
+      if (!mods.length && ARROW[key]) return '<kbd class="ar">' + icon(ARROW[key]) + '</kbd>'; // an arrow alone: drawn, the ↑ of a font is tiny
       const kn = key == null ? [] : [KEYNAME[key] || key.toUpperCase()];
-      return '<kbd>' + esc([...new Set(mods)].concat(kn).join(MAC ? '' : '+')) + '</kbd>';
+      // a long chord breaks after a +, in lines of even length: Ctrl+ / Shift+Z, not Ctrl+Sh…
+      return '<kbd>' + [...new Set(mods)].concat(kn).map(esc).join(MAC ? '' : '+<wbr>') + '</kbd>';
     }).join('');
   }
   function keyGrid() {
@@ -269,6 +274,7 @@
   // one press per finger, so a key that holds (Shift, push to talk) works with other keys at the same time
   const presses = new Map();
   let press = null; // a finger on a key, for what only asks whether one is down
+  const REPEAT_AFTER_MS = 400, REPEAT_MS = 75;
   const HOLD_AGAIN_MS = 10000; // a key held longer tells the computer it still is, before its 30 s safety lets go
   function keyDown(e) {
     const k = e.target.closest('.key');
@@ -279,6 +285,15 @@
     if (k.dataset.h) { // its keys stay down until the finger lifts
       p.holding = true; buzz(12); mydock.hold(k.dataset.id, true);
       p.again = setInterval(() => mydock.hold(k.dataset.id, true), HOLD_AGAIN_MS);
+      return;
+    }
+    if (k.dataset.r) { // held: again and again, after a moment
+      p.t = setTimeout(() => {
+        if (!presses.has(p.id)) return;
+        p.held = true; buzz(8);
+        const go = () => mydock.run(k.dataset.id);
+        go(); p.again = setInterval(go, REPEAT_MS);
+      }, REPEAT_AFTER_MS);
       return;
     }
     const t = k.dataset.t;
