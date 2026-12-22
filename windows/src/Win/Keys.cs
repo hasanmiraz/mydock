@@ -13,11 +13,15 @@ namespace MyDock.Win;
 public sealed class KeyPresser
 {
     readonly SerialQueue q = new("keys");
-    readonly Dictionary<string, (List<Chord> steps, Tick timer)> held = new(); // main loop
-    readonly record struct Chord(int Ms, ushort[] Mods, ushort Vk);
+    readonly Dictionary<string, (List<Chord> steps, string binding, Tick timer)> held = new(); // main loop
+    readonly record struct Chord(int Ms, ushort[] Mods, ushort Vk, IntPtr Hkl);
+    int queued; // presses waiting or running
+    /// whether the PC is locked now: checked before each step, so nothing is typed into the lock screen
+    public Func<bool> Locked = () => false;
 
     [DllImport("user32", CharSet = CharSet.Unicode)] static extern short VkKeyScanExW(char ch, IntPtr hkl);
     [DllImport("user32")] static extern IntPtr GetKeyboardLayout(uint thread);
+    [DllImport("user32")] static extern uint MapVirtualKeyExW(uint code, uint type, IntPtr hkl);
 
     static readonly Dictionary<string, ushort> mods = new() { ["mod"] = N.VK_CONTROL, ["ctrl"] = N.VK_CONTROL, ["alt"] = N.VK_MENU, ["shift"] = N.VK_SHIFT, ["cmd"] = N.VK_LWIN };
     static readonly Dictionary<string, ushort> named = new()
@@ -36,7 +40,9 @@ public sealed class KeyPresser
         if (key[0] == 'f' && key.Length > 1) return (ushort)(0x70 + int.Parse(key[1..]) - 1); // F1 = 0x70
         var c = key[0];
         var s = VkKeyScanExW(c, hkl);
-        if (s != -1) return (ushort)(s & 0xFF);
+        // only a key that types it alone; a sign that needs Shift or AltGr here (/ on a German keyboard) is pressed
+        // where it is on a US keyboard, as the Mac does
+        if (s != -1 && (s & 0xFF00) == 0) return (ushort)(s & 0xFF);
         if (c is >= 'a' and <= 'z') return (ushort)char.ToUpperInvariant(c);
         if (c is >= '0' and <= '9') return c;
         return oem.TryGetValue(c, out var o) ? o : (ushort)0;
@@ -46,14 +52,26 @@ public sealed class KeyPresser
     {
         if (KeyBinding.Parse(binding) is not List<KeyBinding.Step> steps) return null;
         var hkl = GetKeyboardLayout(N.GetWindowThreadProcessId(N.GetForegroundWindow(), out _));
-        return steps.Select(s => new Chord(s.Ms, s.Mods.Select(m => mods[m]).Distinct().ToArray(), s.Key == null ? (ushort)0 : Vk(s.Key, hkl))).ToList();
+        return steps.Select(s => new Chord(s.Ms, s.Mods.Select(m => mods[m]).Distinct().ToArray(), s.Key == null ? (ushort)0 : Vk(s.Key, hkl), hkl)).ToList();
     }
 
     /// the keys of a binding, one step after another (off the main loop: waits and small gaps between presses)
     public void Press(string binding)
     {
         if (Resolve(binding) is not List<Chord> cs) return;
-        q.Post(() => { foreach (var c in cs) { if (c.Ms > 0) Thread.Sleep(c.Ms); else { Send(c, true); Send(c, false); } } });
+        if (Interlocked.Increment(ref queued) > 4) { Interlocked.Decrement(ref queued); Log.W("keys: a press dropped, taps faster than their keys"); return; }
+        q.Post(() =>
+        {
+            try
+            {
+                foreach (var c in cs)
+                {
+                    if (Locked()) { Log.W("keys: the rest let go, the PC locked"); break; }
+                    if (c.Ms > 0) Thread.Sleep(c.Ms); else { Send(c, true); Send(c, false); }
+                }
+            }
+            finally { Interlocked.Decrement(ref queued); }
+        });
     }
 
     /// a key that holds: down while the phone's key is pressed
@@ -61,8 +79,10 @@ public sealed class KeyPresser
     {
         if (!down) { Release(id); return; }
         if (Resolve(binding) is not [Chord c]) return;
+        Tick Safety() => Main.After(30, () => { Log.W($"keys {id}: let go after 30 s"); Release(id); });
+        if (held.TryGetValue(id, out var h) && h.binding == binding) { h.timer.Dispose(); held[id] = (h.steps, binding, Safety()); return; } // still held: the phone says so every 10 s
         Release(id); // a down without its up (a lost touch): let go first
-        held[id] = ([c], Main.After(30, () => { Log.W($"keys {id}: let go after 30 s"); Release(id); }));
+        held[id] = ([c], binding, Safety());
         q.Post(() => Send(c, true));
     }
     public void Release(string id)
@@ -78,13 +98,13 @@ public sealed class KeyPresser
         var list = new List<INPUT>();
         if (down)
         {
-            foreach (var m in c.Mods) list.Add(Key(m, false));
-            if (c.Vk != 0) list.Add(Key(c.Vk, false));
+            foreach (var m in c.Mods) list.Add(Key(m, false, c.Hkl));
+            if (c.Vk != 0) list.Add(Key(c.Vk, false, c.Hkl));
         }
         else
         {
-            if (c.Vk != 0) list.Add(Key(c.Vk, true));
-            for (int i = c.Mods.Length - 1; i >= 0; i--) list.Add(Key(c.Mods[i], true));
+            if (c.Vk != 0) list.Add(Key(c.Vk, true, c.Hkl));
+            for (int i = c.Mods.Length - 1; i >= 0; i--) list.Add(Key(c.Mods[i], true, c.Hkl));
         }
         foreach (var i in list)
         {
@@ -92,9 +112,10 @@ public sealed class KeyPresser
             Thread.Sleep(3); // some apps miss presses that come all at once
         }
     }
-    static INPUT Key(ushort vk, bool up) => new()
+    // with the key's scan code too: browsers, Electron apps (VS Code), remote desktops and games go by it, not by the key code
+    static INPUT Key(ushort vk, bool up, IntPtr hkl) => new()
     {
         type = N.INPUT_KEYBOARD,
-        u = new INPUTUNION { ki = new KEYBDINPUT { wVk = vk, dwFlags = (up ? N.KEYEVENTF_KEYUP : 0) | (extended.Contains(vk) ? N.KEYEVENTF_EXTENDEDKEY : 0) } },
+        u = new INPUTUNION { ki = new KEYBDINPUT { wVk = vk, wScan = (ushort)(MapVirtualKeyExW(vk, 4 /* MAPVK_VK_TO_VSC_EX */, hkl) & 0xFF), dwFlags = (up ? N.KEYEVENTF_KEYUP : 0) | (extended.Contains(vk) ? N.KEYEVENTF_EXTENDEDKEY : 0) } },
     };
 }

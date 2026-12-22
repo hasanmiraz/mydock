@@ -266,24 +266,33 @@
   }
 
   const HOLD_MS = 500, MOVE_PX = 12;
-  let press = null;
+  // one press per finger, so a key that holds (Shift, push to talk) works with other keys at the same time
+  const presses = new Map();
+  let press = null; // a finger on a key, for what only asks whether one is down
+  const HOLD_AGAIN_MS = 10000; // a key held longer tells the computer it still is, before its 30 s safety lets go
   function keyDown(e) {
     const k = e.target.closest('.key');
-    if (!k || press) return;
-    press = { k, x: e.clientX, y: e.clientY, id: e.pointerId, held: false, t: 0 };
+    if (!k || presses.has(e.pointerId) || [...presses.values()].some((q) => q.k === k)) return;
+    const p = press = { k, x: e.clientX, y: e.clientY, id: e.pointerId, held: false, t: 0 };
+    presses.set(p.id, p);
     k.classList.add('down');
-    if (k.dataset.h) { press.holding = true; buzz(12); mydock.hold(k.dataset.id, true); return; } // its keys stay down until the finger lifts
+    if (k.dataset.h) { // its keys stay down until the finger lifts
+      p.holding = true; buzz(12); mydock.hold(k.dataset.id, true);
+      p.again = setInterval(() => mydock.hold(k.dataset.id, true), HOLD_AGAIN_MS);
+      return;
+    }
     const t = k.dataset.t;
-    if (t === 'chrome' || t === 'vscode') press.t = setTimeout(() => { if (!press) return; press.held = true; k.classList.remove('down'); buzz(25); openPicker(t); }, HOLD_MS);
+    if (t === 'chrome' || t === 'vscode') p.t = setTimeout(() => { if (!presses.has(p.id)) return; p.held = true; k.classList.remove('down'); buzz(25); openPicker(t); }, HOLD_MS);
   }
   function keyMove(e) {
-    if (press && e.pointerId === press.id && Math.hypot(e.clientX - press.x, e.clientY - press.y) > MOVE_PX) keyEnd(false);
+    const p = presses.get(e.pointerId);
+    if (p && !p.holding && Math.hypot(e.clientX - p.x, e.clientY - p.y) > MOVE_PX) keyEnd(p, false); // a held key stays held when the finger drifts
   }
-  function keyEnd(ok) {
-    if (!press) return;
-    const p = press;
-    press = null;
-    clearTimeout(p.t);
+  function keyEnd(p, ok) {
+    if (!p || presses.get(p.id) !== p) return;
+    presses.delete(p.id);
+    press = presses.size ? [...presses.values()].pop() : null;
+    clearTimeout(p.t); clearInterval(p.again);
     p.k.classList.remove('down');
     if (p.holding) { mydock.hold(p.k.dataset.id, false); return; }
     if (ok && !p.held) {
@@ -299,12 +308,12 @@
 
   const MEDIA_ACT = { play: 1, next: 2, prev: 3, up: 4, down: 5, mute: 6 };
   // the page went away under a finger: let go of what it holds
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && press) keyEnd(false); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') for (const p of [...presses.values()]) keyEnd(p, false); });
   function wireKeys(el) {
     el.addEventListener('pointerdown', keyDown);
     el.addEventListener('pointermove', keyMove, { passive: true });
-    el.addEventListener('pointerup', (e) => { if (press && e.pointerId === press.id) keyEnd(true); });
-    el.addEventListener('pointercancel', (e) => { if (press && e.pointerId === press.id) keyEnd(false); });
+    el.addEventListener('pointerup', (e) => keyEnd(presses.get(e.pointerId), true));
+    el.addEventListener('pointercancel', (e) => keyEnd(presses.get(e.pointerId), false));
     el.addEventListener('animationend', (e) => { if (e.animationName === 'ran') e.target.classList.remove('ran'); });
     el.addEventListener('contextmenu', (e) => e.preventDefault());
     el.addEventListener('error', (e) => { const k = e.target.closest && e.target.closest('.key'); if (k) k.classList.remove('img'); }, true); // no icon: the symbol

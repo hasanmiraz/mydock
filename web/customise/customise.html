@@ -897,7 +897,9 @@
     e.preventDefault(); e.stopPropagation();
     if (MODKEY[e.key]) { rec.alone = recMods(e); return; } // a modifier: a chord of its own if it is let go with nothing else
     rec.alone = null;
-    const ch = e.key.length === 1 ? e.key.toLowerCase() : '', key = /^[a-z0-9]$/.test(ch) ? ch : /^F([1-9]|1[0-9]|20)$/.test(e.code) ? e.code.toLowerCase() : CODE[e.code];
+    // the letter or digit the key types alone: Shift+1 types ! and Option+A types å, so those come from where the key is
+    const ch = e.key.length === 1 ? e.key.toLowerCase() : '', at = /^(?:Key([A-Z])|Digit([0-9]))$/.exec(e.code);
+    const key = /^[a-z0-9]$/.test(ch) ? ch : at ? (at[1] || at[2]).toLowerCase() : /^F([1-9]|1[0-9]|20)$/.test(e.code) ? e.code.toLowerCase() : CODE[e.code];
     if (!key) return;
     rec.steps.push(recMods(e).concat(key).join('+')); recShow();
   }

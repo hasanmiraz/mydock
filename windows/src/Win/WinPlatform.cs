@@ -34,6 +34,7 @@ public sealed class WinPlatform : IPlatform
 
     public void Start(App app)
     {
+        keys.Locked = () => Locked;
         App = app;
         lockWatch = new LockWatch(app.Hub);
         lockWatch.Start();

@@ -63,7 +63,8 @@ enum KeyBinding {
 
 final class KeyPresser {
     private let q = DispatchQueue(label: "mydock.keys")
-    private var held: [String: (steps: [Chord], timer: DispatchWorkItem)] = [:] // main queue
+    private var held: [String: (steps: [Chord], binding: String, timer: DispatchWorkItem)] = [:] // main queue
+    private var queued = 0 // presses waiting or running (main queue)
     /// a step with its key code found (on the main queue: the keyboard layout is read there)
     private struct Chord { let ms: Int; let mods: [String]; let code: CGKeyCode? }
     private func resolve(_ steps: [KeyBinding.Step]) -> [Chord] {
@@ -73,17 +74,31 @@ final class KeyPresser {
     /// the keys of a binding, one step after another (off the main queue: waits and small gaps between events)
     func press(_ binding: String) {
         guard let steps = KeyBinding.parse(binding), allowed() else { return }
+        guard queued < 4 else { log("keys: a press dropped, \(queued) still to finish"); return } // taps faster than their keys
         let cs = resolve(steps)
-        q.async { for s in cs { if s.ms > 0 { usleep(useconds_t(s.ms * 1000)) } else { self.chord(s, down: true); self.chord(s, down: false) } } }
+        queued += 1
+        q.async {
+            for s in cs {
+                if macLocked() { log("keys: the rest let go, the Mac locked"); break } // no keys into the lock screen
+                if s.ms > 0 { usleep(useconds_t(s.ms * 1000)) } else { self.chord(s, down: true); self.chord(s, down: false) }
+            }
+            DispatchQueue.main.async { self.queued -= 1 }
+        }
     }
 
     /// a key that holds: down while the phone's key is pressed
     func hold(_ id: String, _ binding: String, down: Bool) {
         if !down { release(id); return }
         guard let steps = KeyBinding.parse(binding), steps.count == 1, let s = resolve(steps).first, allowed() else { return }
-        release(id) // a down without its up (a lost touch): let go first
         let t = DispatchWorkItem { [weak self] in log("keys \(id): let go after 30 s"); self?.release(id) }
-        held[id] = ([s], t)
+        if let h = held[id], h.binding == binding { // still held: the phone says so every 10 s; only the 30 s start again
+            h.timer.cancel()
+            held[id] = (h.steps, binding, t)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 30, execute: t)
+            return
+        }
+        release(id) // a down without its up (a lost touch): let go first
+        held[id] = ([s], binding, t)
         DispatchQueue.main.asyncAfter(deadline: .now() + 30, execute: t)
         q.async { self.chord(s, down: true) }
     }
