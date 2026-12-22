@@ -79,12 +79,13 @@ public sealed class Obs
     }
     public void Set(JsonObject d)
     {
+        var (oldPort, oldPassword) = (Port, password);
         if (J.I(d["port"]) is int p) Port = Math.Max(1, Math.Min(65535, p));
         if (J.S(d["password"]) is string pw) password = Config.Cut(pw, 200);
         if (J.B(d["control"]) is bool c) Control = c;
         Util.WriteAtomic(file, J.Bytes(new JsonObject { ["port"] = Port, ["password"] = password, ["control"] = Control }));
         Publish();
-        if (used) { Disconnect(); Connect(); }
+        if (used && (Port != oldPort || password != oldPassword)) { Disconnect(); Connect(); } // the control switch needs no new connection
     }
 
     public void Configure(Config config)
@@ -107,7 +108,7 @@ public sealed class Obs
         var s = ws = new ClientWebSocket();
         s.Options.Proxy = null; // straight to this computer
         var c = cts = new CancellationTokenSource();
-        _ = Run(s, c.Token);
+        _ = Task.Run(() => Run(s, c.Token)); // off the main loop: a picture is a few hundred KB of JSON to read
     }
 
     async Task Run(ClientWebSocket s, CancellationToken ct)
@@ -191,7 +192,7 @@ public sealed class Obs
         Main.After(5, () => { if (pending.Remove(id, out var cb)) cb(null); });
     }
 
-    const int Subscriptions = 4095;    // every event that is not high volume
+    const int Subscriptions = 1 | 2 | 4 | 8 | 64; // General, Config, Scenes, Inputs, Outputs: the events Event() uses
     const int MeterEvents = 1 << 16;   // InputVolumeMeters, 20 a second
 
     void Message(JsonObject m)
@@ -229,6 +230,10 @@ public sealed class Obs
     }
 
     // ---------- what OBS is doing ----------
+    // a scene collection's sources arrive one event each: ask once they have settled
+    Tick? refreshT;
+    void RefreshSoon() { refreshT?.Dispose(); refreshT = Main.After(0.3, () => { refreshT = null; if (identified) RefreshAll(); }); }
+
     void RefreshAll()
     {
         Request("GetSceneList", null, TakeScenes);
@@ -265,14 +270,17 @@ public sealed class Obs
         Request("GetRecordStatus", null, r =>
         {
             if (r == null) return;
-            rec = new JsonObject { ["on"] = J.B(r["outputActive"]) ?? false, ["paused"] = J.B(r["outputPaused"]) ?? false,
-                ["ms"] = (long)(J.D(r["outputDuration"]) ?? 0), ["t"] = Util.NowMs() };
+            var on = J.B(r["outputActive"]) ?? false; var paused = J.B(r["outputPaused"]) ?? false;
+            if (J.B(rec["on"]) == on && J.B(rec["paused"]) == paused && (on || J.I(rec["ms"]) == 0)) return; // the phone counts on its own: nothing new to send
+            rec = new JsonObject { ["on"] = on, ["paused"] = paused, ["ms"] = (long)(J.D(r["outputDuration"]) ?? 0), ["t"] = Util.NowMs() };
             Publish();
         });
         Request("GetStreamStatus", null, r =>
         {
             if (r == null) return;
-            stream = new JsonObject { ["on"] = J.B(r["outputActive"]) ?? false, ["ms"] = (long)(J.D(r["outputDuration"]) ?? 0), ["t"] = Util.NowMs() };
+            var on = J.B(r["outputActive"]) ?? false;
+            if (J.B(stream["on"]) == on && (on || J.I(stream["ms"]) == 0)) return;
+            stream = new JsonObject { ["on"] = on, ["ms"] = (long)(J.D(r["outputDuration"]) ?? 0), ["t"] = Util.NowMs() };
             Publish();
         });
     }
@@ -286,7 +294,7 @@ public sealed class Obs
             case "InputMuteStateChanged":
                 if (J.S(d["inputName"]) is string n && J.B(d["inputMuted"]) is bool m) { muted[n] = m; Publish(); }
                 break;
-            case "InputNameChanged": case "InputCreated": case "InputRemoved": RefreshAll(); break;
+            case "InputNameChanged": case "InputCreated": case "InputRemoved": case "CurrentSceneCollectionChanged": RefreshSoon(); break;
             case "RecordStateChanged": case "StreamStateChanged": RefreshOutputs(); break;
             case "InputVolumeMeters": TakeMeters(d); break;
             case "ExitStarted": Lost("noobs"); break; // OBS is quitting

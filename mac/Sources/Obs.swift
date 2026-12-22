@@ -79,12 +79,13 @@ final class Obs: NSObject, URLSessionWebSocketDelegate {
     }
     /// From Customise: any of port, password, control. Reconnects with them.
     func set(_ d: [String: Any]) {
+        let (oldPort, oldPassword) = (port, password)
         if let p = d["port"] as? Int { port = max(1, min(65535, p)) }
         if let p = d["password"] as? String { password = String(p.prefix(200)) }
         if let c = d["control"] as? Bool { control = c }
         writeFileAtomic(file, jsonData(["port": port, "password": password, "control": control]))
         publish()
-        if used { disconnect(); connect() }
+        if used && (port != oldPort || password != oldPassword) { disconnect(); connect() } // the control switch needs no new connection
     }
 
     /// The settings changed: connect if a tile or key needs OBS, let go of it if none does.
@@ -196,7 +197,7 @@ final class Obs: NSObject, URLSessionWebSocketDelegate {
         }
     }
 
-    private static let subscriptions = 4095        // every event that is not high volume
+    private static let subscriptions = 1 | 2 | 4 | 8 | 64 // General, Config, Scenes, Inputs, Outputs: the events event() uses
     private static let meterEvents = 1 << 16       // InputVolumeMeters, 20 a second
 
     private func message(_ m: [String: Any]) {
@@ -266,13 +267,17 @@ final class Obs: NSObject, URLSessionWebSocketDelegate {
     private func refreshOutputs() {
         request("GetRecordStatus") { [weak self] r in
             guard let self = self, let r = r else { return }
-            self.rec = ["on": r["outputActive"] as? Bool ?? false, "paused": r["outputPaused"] as? Bool ?? false,
-                        "ms": Int((r["outputDuration"] as? Double) ?? 0), "t": nowMs()]
+            let on = r["outputActive"] as? Bool ?? false, paused = r["outputPaused"] as? Bool ?? false
+            // the phone counts on its own: nothing new to send while the state stays the same
+            if self.rec["on"] as? Bool == on && self.rec["paused"] as? Bool == paused && (on || self.rec["ms"] as? Int == 0) { return }
+            self.rec = ["on": on, "paused": paused, "ms": Int((r["outputDuration"] as? Double) ?? 0), "t": nowMs()]
             self.publish()
         }
         request("GetStreamStatus") { [weak self] r in
             guard let self = self, let r = r else { return }
-            self.stream = ["on": r["outputActive"] as? Bool ?? false, "ms": Int((r["outputDuration"] as? Double) ?? 0), "t": nowMs()]
+            let on = r["outputActive"] as? Bool ?? false
+            if self.stream["on"] as? Bool == on && (on || self.stream["ms"] as? Int == 0) { return }
+            self.stream = ["on": on, "ms": Int((r["outputDuration"] as? Double) ?? 0), "t": nowMs()]
             self.publish()
         }
     }
@@ -283,7 +288,7 @@ final class Obs: NSObject, URLSessionWebSocketDelegate {
         case "SceneListChanged", "SceneNameChanged", "SceneCreated", "SceneRemoved": request("GetSceneList") { [weak self] r in self?.takeScenes(r) }
         case "InputMuteStateChanged":
             if let n = d["inputName"] as? String, let m = d["inputMuted"] as? Bool { muted[n] = m; publish() }
-        case "InputNameChanged", "InputCreated", "InputRemoved": refreshAll()
+        case "InputNameChanged", "InputCreated", "InputRemoved", "CurrentSceneCollectionChanged": refreshAll()
         case "RecordStateChanged", "StreamStateChanged": refreshOutputs()
         case "InputVolumeMeters": takeMeters(d)
         case "ExitStarted": lost("noobs") // OBS is quitting

@@ -898,14 +898,17 @@
     $('oSt').style.color = obsSt.state === 'on' ? 'var(--lit)' : obsSt.state === 'auth' || obsSt.state === 'noobs' ? 'var(--warn)' : '';
     if (document.activeElement !== $('oPort')) $('oPort').value = obsSt.port;
     $('oCtl').checked = obsSt.control;
-    $('oSet').textContent = obsSt.hasPassword ? 'Change' : 'Set';
+    oSetText();
     if (sec === 'grid') renderEdit();
   }
   window.obsChanged = renderObs;
   const obsSet = async (o) => { try { obsSt = JSON.parse(await call('obsSet', JSON.stringify(o))); } catch (e) {} renderObs(); };
   $('oPort').addEventListener('change', () => { const n = Math.round(+$('oPort').value); if (n >= 1 && n <= 65535) obsSet({ port: n }); else renderObs(); });
   $('oCtl').addEventListener('change', () => obsSet({ control: $('oCtl').checked }));
-  $('oSet').addEventListener('click', () => { obsSet({ password: $('oPw').value }); $('oPw').value = ''; });
+  // an empty box takes the password away only when the button says so; with no password stored it does nothing
+  function oSetText() { $('oSet').textContent = !obsSt || !obsSt.hasPassword ? 'Set' : $('oPw').value ? 'Change' : 'Remove'; }
+  $('oPw').addEventListener('input', oSetText);
+  $('oSet').addEventListener('click', () => { const v = $('oPw').value; if (!v && !(obsSt && obsSt.hasPassword)) { $('oPw').focus(); return; } obsSet({ password: v }); $('oPw').value = ''; });
   $('oPw').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('oSet').click(); });
 
   async function status() {

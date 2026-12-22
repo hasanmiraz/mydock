@@ -87,7 +87,7 @@
   @container (max-width: 260px) { .t-obs .ob .st { display: none; } }
   .t-obs .om { position: absolute; inset: 0; display: grid; place-items: center; padding: 14px; text-align: center; color: var(--mut); font-size: 13px; }
   .od { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--dim); }
-  .od.on { background: var(--red); animation: blink 2s infinite; } .od.pa { background: var(--warn); }
+  .od.on { background: var(--red); } .od.pa { background: var(--warn); }
   .tile .tc { font-weight: 700; color: var(--hi); font-variant-numeric: tabular-nums; }
   .t-obs-rec .in { flex-direction: column; justify-content: space-between; gap: 6px; }
   .t-obs-rec .hd { display: flex; align-items: center; gap: 8px; } .t-obs-rec .tc { font-size: clamp(14px, 16cqh, 30px); }
@@ -106,7 +106,7 @@
   .t-obs-audio .ar { flex: 1 1 0; max-height: 56px; min-height: 32px; display: flex; align-items: stretch; gap: 3px; }
   .t-obs-audio .ar .bt { width: clamp(38px, 18cqw, 60px); } .t-obs-audio .ar .bt svg { width: 20px; height: 20px; } .t-obs-audio .ar .bt.m { background: var(--red); color: #17120c; }
   .t-obs-audio .mt { position: relative; flex: 1; min-width: 0; border-radius: 4px; background: var(--s2); overflow: hidden; display: flex; align-items: center; padding: 0 10px; font-size: 13px; color: var(--hi); }
-  .t-obs-audio .mt i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--s3); transition: width .12s linear; }
+  .t-obs-audio .mt i { position: absolute; inset: 0; background: var(--s3); transform-origin: 0 50%; transform: scaleX(0); will-change: transform; } /* scaled, not resized, and no tween: 8 redraws a second instead of 60, nothing laid out again */
   .t-obs-audio .mt i.hot { background: #6b3a2c; } .t-obs-audio .mt span { position: relative; }
 </style>
 <script>
@@ -270,7 +270,7 @@
           (a.m ? IC.mic0 : a.k === 'mic' ? IC.mic : IC.spk) + '</div></div>').join('');
       }
       l.forEach((a, i) => { const m = ls.children[i] && ls.children[i].querySelector('.mt i'); if (!m) return;
-        const db = a.m ? -60 : (lv[a.n] == null ? -60 : lv[a.n]); m.style.width = ((db + 60) / 60 * 100).toFixed(1) + '%'; m.classList.toggle('hot', db > -9); });
+        const db = a.m ? -60 : (lv[a.n] == null ? -60 : lv[a.n]); m.style.transform = 'scaleX(' + ((db + 60) / 60).toFixed(3) + ')'; m.classList.toggle('hot', db > -9); });
     } },
     note: { body: (t) => '<p' + (t.size ? ' style="--ns:' + (t.size === 'large' ? 22 : 8) + 'cqmin"' : '') + '>' + esc(t.text) + '</p>', on: [], draw() {} },
     space: { body: () => '', on: [], draw() {} },
@@ -359,7 +359,7 @@
   const on = { apps: 0, clip: 0, obs: 0 };
   function poll() {
     for (const [k, ms] of [['apps', 8000], ['clip', 30000], ['obs', 8000]]) {
-      const want = document.visibilityState !== 'hidden' && [...pages.values()].some((p) => p.vis && p.wants.has(k));
+      const want = document.visibilityState !== 'hidden' && !(k === 'obs' && mydock.covered()) && [...pages.values()].some((p) => p.vis && p.wants.has(k)); // OBS: nothing under the lock cover or the rest clock
       if (want && !on[k]) { mydock.act(k, 9); on[k] = setInterval(() => mydock.act(k, 9), ms); }
       if (!want && on[k]) { clearInterval(on[k]); on[k] = 0; }
     }
@@ -367,7 +367,8 @@
   document.addEventListener('visibilitychange', () => { poll(); if (document.visibilityState !== 'hidden') drawAll(); });
   (function minute() { drawAll(); setTimeout(minute, 60000 - (Date.now() % 60000) + 50); })();
   // tiles that count the time (OBS's recording) are drawn every second, and only while on screen
-  setInterval(() => { if (document.visibilityState === 'hidden' || mydock.covered()) return; for (const p of pages.values()) if (p.vis) for (const x of p.tiles) if (x.k.tick) { try { x.k.draw(x.el, x.t); } catch (e) { console.error(e); } } }, 1000);
+  let wasCovered = false;
+  setInterval(() => { if (mydock.covered() !== wasCovered) { wasCovered = !wasCovered; poll(); } if (document.visibilityState === 'hidden' || mydock.covered()) return; for (const p of pages.values()) if (p.vis) for (const x of p.tiles) if (x.k.tick) { try { x.k.draw(x.el, x.t); } catch (e) { console.error(e); } } }, 1000);
 
   const seen = {}; let quietN = 0, late = false;
   mydock.on('push', (p) => {
@@ -375,6 +376,7 @@
     for (const k of ['running-apps-weather', 'running-apps', 'clipboard', 'media', 'running-apps-stats', 'obs', 'obs-meters']) {
       if (p[k] === seen[k]) continue;
       seen[k] = p[k];
+      if (k === 'obs-meters' && mydock.covered()) continue; // 8 a second: none drawn where nobody sees them
       const d = data(k);
       if (k === 'media') { media = d ? Object.assign({}, d) : null; if (media && media.vol != null && !dragging && Date.now() > holdVol) vol = media.vol; }
       if (k === 'running-apps-stats' && d && d.at !== statAt) {
