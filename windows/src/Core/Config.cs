@@ -312,7 +312,7 @@ public sealed class Config
 
         // media
         var md = J.Obj(d["media"]) ?? new JsonObject();
-        o["media"] = new JsonObject { ["playing"] = J.B(md["playing"]) ?? true, ["volume"] = J.B(md["volume"]) ?? true, ["output"] = J.B(md["output"]) ?? true };
+        o["media"] = new JsonObject { ["playing"] = J.B(md["playing"]) ?? true, ["volume"] = J.B(md["volume"]) ?? true, ["output"] = J.B(md["output"]) ?? true, ["apps"] = J.B(md["apps"]) ?? true };
 
         // the phone itself
         var ph = J.Obj(d["phone"]) ?? new JsonObject();

@@ -55,6 +55,43 @@
   #md .pc { position: absolute; left: calc(var(--sm) * 2.5 + 22px); top: 0; line-height: var(--sm); pointer-events: none; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--hi); }
   #md .hint { text-align: center; color: var(--mut); font-size: .86em; min-height: 1.3em; }
 
+  /* apps with sound: a tab each, next to the computer's own; the chosen one's controls replace the console */
+  #md .tb { flex: none; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; padding: 0 0 10px; margin-top: -4px; }
+  #md .tb::-webkit-scrollbar { display: none; }
+  #md .tb:empty { display: none; }
+  #md .tab { flex: none; display: flex; align-items: center; gap: 7px; max-width: 190px; height: 38px; padding: 0 12px 0 8px; border-radius: 8px; background: var(--s1); color: var(--tx); font-weight: 500; }
+  #md .tab.on { background: var(--s3); color: var(--hi); box-shadow: inset 0 -3px 0 var(--lit); }
+  #md .tab img, #md .tab .ic { width: 22px; height: 22px; flex: none; border-radius: 5px; }
+  #md .tab .ic { display: grid; place-items: center; color: var(--lit); } #md .tab .ic svg { width: 18px; height: 18px; }
+  #md .tab span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #md .eq { flex: none; display: flex; align-items: flex-end; gap: 2px; height: 12px; } #md .eq i { width: 3px; height: 12px; background: var(--lit); transform-origin: 50% 100%; animation: eq 1.2s steps(3, jump-none) infinite alternate; will-change: transform; } /* a few steps a second, not every frame */
+  #md .eq i:nth-child(2) { animation-delay: -.4s; } #md .eq i:nth-child(3) { animation-delay: -.7s; }
+  @keyframes eq { from { transform: scaleY(.25); } to { transform: scaleY(1); } } /* the size, not the height: no layout each frame */
+  #md .ap { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--gap); overflow-y: auto; scrollbar-width: none; }
+  #md .ap::-webkit-scrollbar { display: none; }
+  #md .ah { flex: none; display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: var(--r); background: var(--s1); }
+  #md .ah img, #md .ah .ic { width: 44px; height: 44px; flex: none; border-radius: 10px; } #md .ah .ic { display: grid; place-items: center; background: var(--s3); color: var(--lit); }
+  #md .ah b { font-size: 1.3em; color: var(--hi); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  #md .ah .eq { margin-left: auto; }
+  #md .av { flex: none; display: flex; gap: 3px; height: var(--sm); border-radius: var(--r); overflow: hidden; }
+  #md .av .b { width: calc(var(--sm) * 1.25); } #md .av .b.m { color: #17120c; background: var(--red); }
+  #md .vs { position: relative; flex: 1; min-width: 60px; background: var(--s1); border-radius: 4px; overflow: hidden; }
+  #md .vs .fi { position: absolute; left: 0; top: 0; bottom: 0; background: var(--s3); }
+  #md .vs .kn { position: absolute; top: 0; bottom: 0; width: 6px; margin-left: -6px; background: var(--lit); }
+  #md .vs .gr { position: absolute; top: 0; bottom: 0; width: 76px; margin-left: -41px; touch-action: none; }
+  #md .vs span { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); pointer-events: none; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--hi); }
+  #md .vs.mt .kn { background: var(--dim); }
+  #md .it { flex: none; display: flex; flex-direction: column; gap: 3px; border-radius: var(--r); overflow: hidden; }
+  #md .it .row { display: flex; gap: 3px; min-height: 58px; }
+  #md .it .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 8px 14px; background: var(--s1); border-radius: 4px; }
+  #md .it .tx b { color: var(--hi); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #md .it .tx span { color: var(--mut); font-size: .9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #md .it .row .b { width: 62px; } #md .it .row .b svg { width: 24px; height: 24px; fill: currentColor; stroke-width: 1.2; }
+  #md .it .row .b.pp { color: var(--ink); background: var(--acc); }
+  #md .it .row .b.m { color: #17120c; background: var(--red); } #md .it .row .b.mu svg { fill: none; stroke-width: 1.8; }
+  #md .it .vs { height: 40px; flex: none; }
+  #md .ap .none { margin: auto; color: var(--mut); text-align: center; }
+
   /* upright: taller blocks, narrower side buttons */
   @media (max-width: 520px) {
     #md .mn { --big: 108px; --sm: 60px; }
@@ -63,6 +100,8 @@
 </style>
 <div id="md">
   <div class="hd"><b>Media</b><div class="out"></div></div>
+  <div class="tb" role="tablist"></div>
+  <div class="ap" hidden></div>
   <div class="mn">
     <div class="np">
       <div class="art"></div>
@@ -211,6 +250,101 @@
     endDrag();
   });
   SL.addEventListener('pointercancel', () => { tap = null; endDrag(); });
+
+  // ---------- apps with sound: one tab each ----------
+  // The list comes while this page is on screen (act audio 9, every 8 s); a tab's controls act on the app, or on one of its
+  // items (a track, a browser tab): n = app * 100000 + item * 1000 + code, as the computer expects.
+  const TB = $('.tb'), AP = $('.ap'), MN = $('.mn');
+  const IC2 = {
+    prev: '<svg viewBox="0 0 24 24"><path d="M6 5v14"/><path d="M19 5.5v13L9 12z"/></svg>', next: '<svg viewBox="0 0 24 24"><path d="M18 5v14"/><path d="M5 5.5v13L15 12z"/></svg>',
+    pc: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>',
+  };
+  let apps = null, cur = '', appsOn = true, seenApps = null, holdUntil = {}, local = {};
+  const EQ = '<span class="eq"><i></i><i></i><i></i></span>';
+  const pic = (a, big) => a.icon ? '<img alt="" src="/appicon?b=' + encodeURIComponent(a.icon) + '">' : '<span class="ic">' + IC.note + '</span>';
+  function tabs() {
+    const l = appsOn && apps && apps.apps ? apps.apps : [];
+    if (cur && !l.some((a) => a.key === cur)) cur = ''; // it went quiet and away: back to the computer's own
+    const html = l.length ? '<div class="tab' + (cur ? '' : ' on') + '" data-k="">' + '<span class="ic">' + IC2.pc + '</span><span>__KIND__</span></div>' +
+      l.map((a) => '<div class="tab' + (a.key === cur ? ' on' : '') + '" data-k="' + esc(a.key) + '">' + pic(a) + '<span>' + esc(a.name) + '</span>' + (a.sound ? EQ : '') + '</div>').join('') : '';
+    if (TB._h !== html) { TB._h = html; TB.innerHTML = html; }
+    MN.hidden = !!cur; AP.hidden = !cur;
+    if (cur) panel(l.findIndex((a) => a.key === cur), l.find((a) => a.key === cur));
+  }
+  // a level the finger set wins for a moment over what the computer says
+  const lv = (k, v) => Date.now() < (holdUntil[k] || 0) ? local[k] : v;
+  const slider = (n, vol, muted) => '<div class="vs' + (muted ? ' mt' : '') + '" data-v="' + n + '"><i class="fi" style="width:' + vol + '%"></i><i class="kn" style="left:' + vol + '%"></i><i class="gr" style="left:' + vol + '%"></i><span>' + (muted ? 'Off' : vol + '%') + '</span></div>';
+  function panel(ai, a) {
+    const base = (ai + 1) * 100000;
+    let h = '<div class="ah">' + pic(a) + '<b>' + esc(a.name) + '</b>' + (a.sound ? EQ : '') + '</div>';
+    if (a.vol != null || a.muted != null) {
+      const v = lv(base, a.vol);
+      h += '<div class="av">' + (a.muted != null ? '<div class="b mu' + (a.muted ? ' m' : '') + '" data-n="' + (base + 6) + '">' + (a.muted ? IC.spk0 : IC.spk) + '</div>' : '') +
+        (a.vol != null ? slider(base, v, a.muted) : '') + '</div>';
+    }
+    (a.items || []).forEach((it, i) => {
+      const nb = base + (i + 1) * 1000, can = it.can || '';
+      h += '<div class="it"><div class="row"><div class="tx"><b>' + esc(it.title) + '</b>' + (it.sub ? '<span>' + esc(it.sub) + '</span>' : '') + '</div>' +
+        (can.includes('b') ? '<div class="b" data-n="' + (nb + 3) + '">' + IC2.prev + '</div>' : '') +
+        (can.includes('p') ? '<div class="b pp" data-n="' + (nb + 1) + '">' + (it.playing ? IC.pause : IC.play) + '</div>' : '') +
+        (can.includes('n') ? '<div class="b" data-n="' + (nb + 2) + '">' + IC2.next + '</div>' : '') +
+        (can.includes('m') ? '<div class="b mu' + (it.muted ? ' m' : '') + '" data-n="' + (nb + 6) + '">' + (it.muted ? IC.spk0 : IC.spk) + '</div>' : '') + '</div>' +
+        (can.includes('v') && it.vol != null ? slider(nb, lv(nb, it.vol), it.muted) : '') + '</div>';
+    });
+    if (!(a.items || []).length && a.vol == null && a.muted == null) h += '<div class="none">Nothing to control here.</div>';
+    if (apps.hint) h += '<div class="hint">' + esc(apps.hint) + '</div>';
+    if (AP._h !== h && !vdrag) { AP._h = h; AP.innerHTML = h; }
+  }
+  mydock.on('push', (p) => {
+    const d = p && p['media-apps'];
+    if (d === seenApps) return;
+    seenApps = d; apps = d ? d.data : null; tabs();
+  });
+  mydock.on('config', (c) => { appsOn = !(c.media && c.media.apps === false); tabs(); want(); });
+  // an app without an icon of its own: a note instead
+  for (const el of [TB, AP]) el.addEventListener('error', (ev) => { const i = ev.target; if (i.tagName === 'IMG') { const n = document.createElement('span'); n.className = 'ic'; n.innerHTML = IC.note; i.replaceWith(n); } }, true);
+  TB.addEventListener('click', (ev) => { const t = ev.target.closest('.tab'); if (!t) return; mydock.buzz(12); cur = t.dataset.k; AP._h = ''; tabs(); });
+  // the list is asked for only while this page is on screen
+  let seen = false, wantT = 0;
+  function want() {
+    const on = seen && appsOn && document.visibilityState !== 'hidden';
+    if (on && !wantT) { mydock.act('audio', 9); wantT = setInterval(() => mydock.act('audio', 9), 8000); }
+    if (!on && wantT) { clearInterval(wantT); wantT = 0; }
+  }
+  new IntersectionObserver((es) => { seen = es.some((e) => e.isIntersecting); want(); }).observe(R);
+  document.addEventListener('visibilitychange', want);
+  // buttons in a tab: on release, as the console's
+  let ap = null;
+  AP.addEventListener('pointerdown', (ev) => { const b = ev.target.closest('.b'); if (!b || ev.button > 0) return; ev.stopPropagation(); b.classList.add('dn'); ap = { b, x: ev.clientX, y: ev.clientY }; });
+  AP.addEventListener('pointermove', (ev) => { if (ap && Math.hypot(ev.clientX - ap.x, ev.clientY - ap.y) > 14) { ap.b.classList.remove('dn'); ap = null; } });
+  AP.addEventListener('pointercancel', () => { if (ap) { ap.b.classList.remove('dn'); ap = null; } });
+  AP.addEventListener('pointerup', (ev) => {
+    const p = ap; ap = null; if (!p) return;
+    ev.stopPropagation(); p.b.classList.remove('dn'); mydock.buzz(12);
+    mydock.act('audio', +p.b.dataset.n, cur);
+  });
+  // a tab's sliders: the app's volume, or a browser tab's
+  let vdrag = null, vsent = 0, vT = 0;
+  function vset(el, x, now) {
+    const r = el.getBoundingClientRect(), v = Math.max(0, Math.min(100, Math.round((x - r.left) / Math.max(1, r.width) * 100))), n = +el.dataset.v;
+    local[n] = v; holdUntil[n] = Date.now() + 1500;
+    el.querySelector('.fi').style.width = v + '%'; el.querySelector('.kn').style.left = el.querySelector('.gr').style.left = v + '%'; el.querySelector('span').textContent = v + '%';
+    clearTimeout(vT);
+    const go = () => { vsent = Date.now(); mydock.act('audio', n + 100 + v, cur); };
+    if (now || Date.now() - vsent > 80) go(); else vT = setTimeout(go, 80);
+  }
+  AP.addEventListener('pointerdown', (ev) => {
+    const el = ev.target.closest('.vs'); if (!el || ev.button > 0) return;
+    if (!ev.target.classList.contains('gr')) { vdrag = { el, tap: true, x: ev.clientX, y: ev.clientY }; return; }
+    el.setPointerCapture(ev.pointerId); vdrag = { el, tap: false };
+  }, true);
+  AP.addEventListener('pointermove', (ev) => {
+    if (!vdrag) return;
+    if (vdrag.tap) { if (Math.hypot(ev.clientX - vdrag.x, ev.clientY - vdrag.y) > 14) vdrag = null; return; }
+    vset(vdrag.el, ev.clientX);
+  });
+  AP.addEventListener('pointerup', (ev) => { const d = vdrag; vdrag = null; if (!d) return; if (d.tap) { mydock.buzz(12); vset(d.el, d.x, true); } else vset(d.el, ev.clientX, true); }, true);
+  AP.addEventListener('pointercancel', () => { vdrag = null; }, true);
 
   R.addEventListener('contextmenu', (ev) => ev.preventDefault());
   R.addEventListener('dragstart', (ev) => ev.preventDefault());

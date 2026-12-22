@@ -121,7 +121,7 @@ final class CustomiseWindow: NSObject, WKScriptMessageHandlerWithReply, NSWindow
         case "host":
             // what this computer offers; Customise hides the rest (Windows answers with its own list)
             replyHandler(jsonString(["os": "mac", "name": app.wireless.macName,
-                                     "features": ["ax", "chromeProfiles", "vscode", "notifications", "media", "usb", "wifi", "obs"]]), nil)
+                                     "features": ["ax", "chromeProfiles", "vscode", "notifications", "media", "usb", "wifi", "obs", "appAudio"]]), nil)
         case "obs":
             replyHandler(jsonString(app.obs.status()), nil)
         case "obsSet":

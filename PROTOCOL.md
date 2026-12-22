@@ -110,6 +110,7 @@ Everything below needs auth (§3), else `401 not allowed`:
 | `/api/act/media?n=<int>` | POST | Media action. |
 | `/api/act/obs?n=<int>` | POST | OBS action (§7). |
 | `/obs/frame.jpg?w=<px>` | GET | OBS's program picture as one JPEG, at most `w` (64–1920, default 960) pixels wide, and the header `X-Wait: <ms>`: how long the page waits before it asks for the next. `503` (with `X-Wait`) when there is none: OBS not connected, no answer, or the computer is locked. |
+| `/api/act/audio?n=<int>` | POST | Apps with sound (§7). |
 | other `/api/*` | | non‑POST: `405 POST only`; unknown: `404 no such thing`. A missing or bad `n` counts as 0. |
 | `/appicon?b=…` / `?a=…` / `?p=…` | GET | PNG icon for a Shortcuts key (below). `Cache-Control: max-age=86400`. `404 no icon` if none. |
 | `/icon/<name>.png` | GET | An app icon file (`^[a-z0-9]+\.png$`), from `icons/`. `max-age=86400`. |
@@ -278,6 +279,29 @@ an OBS tile is on the phone's screen (act 9 in the last 25 s, or a picture asked
 The loudest channel of each of `audio`'s inputs, dB rounded, −60 to 0, at most 8 a second. Only while an OBS tile is on the phone's
 screen (the host subscribes to OBS's `InputVolumeMeters` only then).
 
+### `media-apps` (no TTL)
+Every app with sound, for the Media page's tabs. Sent only while the Media page is on the phone's screen (§7, audio 9), every
+1.5 s (Windows) or 2 s (Mac; browser tabs every 4 s), and only when it changed.
+
+```json
+{"apps":[{"key":"com.google.Chrome","name":"Google Chrome","icon":"com.google.Chrome","sound":true,"vol":null,"muted":false,
+  "items":[{"title":"Lo-fi beats - YouTube","sub":"","can":"pvm","playing":true,"vol":80,"muted":false}]}],
+ "hint":"To see Google Chrome’s tabs: in Google Chrome, View → Developer → Allow JavaScript from Apple Events"}
+```
+- `apps`: at most 24, in the order they were first listed (an app keeps its place while it stays), new ones by name. An app is listed while it makes sound or has an item.
+  `key` its id; `icon` an id for `/appicon?b=` or `""`; `sound` it is making sound now; `vol` 0–100 and `muted` its own (`null`:
+  the computer cannot set them for it).
+- `items`: at most 12: what plays in the app (a track, a browser tab). `can`: `p` play/pause, `n` next, `b` previous, `v` volume,
+  `m` mute; `playing`, `vol`, `muted`: `null` when not known.
+- `hint`: a sentence for the person when a permission is missing (Mac: Automation, JavaScript from Apple Events, audio recording).
+
+| | Mac | Windows |
+|---|---|---|
+| making sound | Core Audio's process list, `IsRunningOutput` (macOS 14.2+); a helper counts for the app whose bundle id starts its own, WebKit's processes for Safari | the app's audio sessions on the default output: active, level above 0.001 |
+| app volume | Music and Spotify (`sound volume`, AppleScript); else none | every app (`ISimpleAudioVolume` of each of its sessions) |
+| app mute | a process tap with `muteBehavior` muted on its processes (macOS 14.2+) | every app (its sessions' mute) |
+| items | Music, Spotify: the current track (`pnb`); browser tabs with media (Chrome, Brave, Edge, Vivaldi, Safari), through JavaScript run by AppleScript (`pvm`) | Windows' media sessions (`GlobalSystemMediaTransportControlsSession`), one per Chrome or Edge tab that plays (`p`, `n`, `b` as each allows), matched to an app by id, program file or Start menu name |
+
 ### `mac-lock` (TTL 180 s)
 ```json
 {"value":"locked","locked":true,"since":1765800000000}
@@ -366,6 +390,13 @@ it. Authentication as obs-websocket defines it: `base64(sha256(base64(sha256(pas
 non-high-volume one (4095), plus `InputVolumeMeters` (1 << 16) while an OBS tile is on screen (`Reidentify`). Lost: tried again after
 5 s; after a refused password (close code 4009) after 60 s, or at once when Customise changes the settings. Requests give up after 5 s.
 
+**audio** — `9` the Media page is on screen (keeps `media-apps` fresh for 25 s; the page repeats it every 8 s while `media.apps` is
+on). Else `n = app * 100000 + item * 1000 + code`: `app` 1-based in the list last sent, `item` 0 for the app itself or 1-based in
+its items; `code` `1` play/pause, `2` next, `3` previous, `6` mute on/off, `100…200` volume 0…100 %. The app's own `1`–`3` go to
+its first item. With `&k=<app key>` the app is the one with that key, wherever it now is in the list (nothing if it has gone);
+the page always sends it. Volumes sent faster than they can be set are merged: only the latest is set. Refused while the computer
+is locked (except 9). After an action the list is sent again.
+
 **media** — `1` play/pause, `2` next, `3` previous, `4` volume up, `5` volume down (Mac: sixteenths), `6` mute on/off,
 `1000…1100` volume 0…100 %. Setting a volume above 0 unmutes.
 
@@ -391,7 +422,7 @@ so what is stored and sent always has this shape (keys sorted when sent):
       "action":{"type":"app","app":"Claude","bundle":"com.anthropic.claudefordesktop"}}]},
   "apps": {"pins": [], "stats": true, "meters": ["cpu","gpu","mem","net"], "weather": true, "clock": true},
   "clipboard": {"keep": 20, "screenshots": true, "kinds": ["text","image","files"], "size": "medium"},
-  "media": {"playing": true, "volume": true, "output": true},
+  "media": {"playing": true, "volume": true, "output": true, "apps": true},
   "phone": {"homeAfter": 120, "dimAfter": 10, "restAfter": 30, "clock": "simple", "shift": true, "notifications": true, "vibrate": true,
             "evening": {"on": true, "from": "23:00", "to": "07:00", "light": 0.04}},
   "wireless": {"on": false}
@@ -447,7 +478,7 @@ so what is stored and sent always has this shape (keys sorted when sent):
   given, in that order; all when not given (an empty list stays empty).
 - `clipboard.keep`: 5–100 (default 20). `screenshots`: default true. `kinds`: as `meters`, of `text image files`. `size`:
   `small`, `medium` (default) or `large`. `kinds` and `size` are only what the phone shows: the computer keeps every kind.
-- `media.playing`, `volume`, `output`: which parts the Media page shows, default true.
+- `media.playing`, `volume`, `output`: which parts the Media page shows, default true. `media.apps` (true): a tab for each app with sound.
 - `phone.homeAfter` (seconds) 0–3600 (120), `dimAfter` (minutes) 0–240 (10), `restAfter` (minutes until the
   rest clock, which also comes a minute after the computer locks; 0 = never) 0–240 (30), `clock`: `simple` (default) or `bats` (the Bat theme), `shift` (the picture moves a step a minute) (true), `notifications` (true), `vibrate` (true), `evening.on` (true),
   `evening.from`/`to` `HH:MM` 00:00–23:59 (23:00 / 07:00), `evening.light` (brightness) 0–1 (0.04).
@@ -549,7 +580,7 @@ paired or removed, the lock, the listener), and `window.obsChanged && window.obs
 
 | op | data | resolves with |
 |---|---|---|
-| `host` | | JSON string `{"os":"mac"|"windows","name":"<computer name>","features":[…]}`. Feature ids: `ax`, `chromeProfiles`, `vscode`, `notifications`, `media`, `usb`, `wifi`, `obs`. Elements with `data-feat` not in the list are removed. |
+| `host` | | JSON string `{"os":"mac"|"windows","name":"<computer name>","features":[…]}`. Feature ids: `ax`, `chromeProfiles`, `vscode`, `notifications`, `media`, `usb`, `wifi`, `obs`, `appAudio`. Elements with `data-feat` not in the list are removed. |
 | `getConfig` | | JSON string of the config. |
 | `saveConfig` | JSON string | JSON string of the cleaned, saved config (rejects with `bad settings`). |
 | `defaults` | | JSON string: `clean(defaults.json)`. |
@@ -602,7 +633,7 @@ What each host means by the OS‑specific parts of the protocol.
 | | Mac | Windows |
 |---|---|---|
 | `os` | `mac` | `windows` |
-| `features` | `ax chromeProfiles vscode notifications media usb wifi obs` | `chromeProfiles vscode media usb wifi obs` |
+| `features` | `ax chromeProfiles vscode notifications media usb wifi obs appAudio` | `chromeProfiles vscode media usb wifi obs appAudio` |
 | page words | `__KIND__` Mac, `__FILES__` Finder | PC, Explorer |
 | app id (`key`, `bundle`, `open-apps`, `/appicon?b`, `track.app`) | bundle id (`com.google.Chrome`) | AppUserModelID as the Start menu's app list (`shell:AppsFolder`) gives it: packaged apps `Family!App`; desktop apps with their own id (`Chrome`, `com.squirrel.Discord.Discord`). A program without one is its full exe path in lower case (`c:\program files\…\app.exe`; the Start menu's `{KnownFolderGUID}\…` form is expanded). Windows are grouped by the same id, as the taskbar does. The aliases `com.google.Chrome` and `com.microsoft.VSCode` also appear in `open-apps` and work in `/appicon?b`, so `chrome`/`vscode` keys get icons and dots. A media session's id may be a bare exe name (`Spotify.exe`): `/appicon` finds the Start‑menu app with that exe. `/appicon?b` accepts any id without control characters or `/`, up to 400 characters. |
 | `app` (name) fallback | `open -a <name>` | the Start‑menu app of that name, else `<name>` via App Paths / `PATH` |

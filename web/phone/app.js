@@ -27,7 +27,8 @@
       if (ev === 'config') { cfgSubs.push(cb); if (cfg && strip) cb(cfg); }
     },
     // in the Customise preview, only "the page is on screen" and list refreshes go to the Mac
-    act(kind, n) { if (PREVIEW && !(n === 9 || (kind === 'pick' && (n === 3 || n === 4)))) return; if (n === 9) asked[kind] = Date.now(); post('/api/act/' + kind + '?n=' + (n | 0)); },
+    // k: what the page meant (an app's key), for a computer whose list may have moved on since the page drew it
+    act(kind, n, k) { if (PREVIEW && !(n === 9 || (kind === 'pick' && (n === 3 || n === 4)))) return; if (n === 9) asked[kind] = Date.now(); post('/api/act/' + kind + '?n=' + (n | 0) + (k ? '&k=' + encodeURIComponent(k) : '')); },
     run(id) { if (!PREVIEW) post('/api/press?k=' + encodeURIComponent(id)); },
     // a key that holds: down and up in order (an up must never overtake its down)
     hold(id, down) { if (!PREVIEW) holdQ = holdQ.then(() => fetch('/api/press?k=' + encodeURIComponent(id) + '&d=' + (down ? 1 : 0), { method: 'POST', keepalive: true }).catch(() => {})); },

@@ -28,6 +28,8 @@ public interface IPlatform
     /// a "keys" key that holds: pressed (down) or let go on the phone; letting go of every held key when no phone page is left
     void HoldKey(string id, string keys, bool down);
     void ReleaseKeys();
+    /// every app with sound, for the Media page's tabs (null: not on this computer)
+    IAudioSource? AudioSource { get; }
     /// apps, clip, pick, media: false = no such thing
     bool Act(string kind, int n);
     /// a Shortcuts key's icon (b = app id, a = app name, p = path or URL): a PNG file, made once
@@ -83,6 +85,7 @@ public sealed class App
     public readonly Obs Obs;
     public Action? OnObsChanged;
     public int Phones;
+    public AppAudio? Audio;
     public Action? OnWirelessChanged;
 
     public App(IPlatform pf)
@@ -136,6 +139,7 @@ public sealed class App
         Wireless.Set(Config.WirelessOn);
         Pf.Start(this);
         Obs.Configure(Config);
+        if (Pf.AudioSource is IAudioSource src) Audio = new AppAudio(Hub, src);
         Adb.Start();
     }
 
@@ -193,6 +197,8 @@ public sealed class App
                 case "/api/act/media": Pf.Act("media", n); break;
                 case "/api/act/obs":
                     if (n == 9 || !Pf.Locked) Obs.Act(n); else Log.W($"obs: refused, the {Pf.Kind} is locked");
+                case "/api/act/audio":
+                    if (n == 9 || !Pf.Locked) Audio?.Act(n, r.Q("k")); else Log.W($"app audio: refused, the {Pf.Kind} is locked");
                     break;
                 default: c.Fail(404, "no such thing"); return;
             }

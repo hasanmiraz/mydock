@@ -97,6 +97,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var notes: Notifications!
     var pick: Pickers!
     var media: Media!
+    var audio: AppAudio!
     var keys: Shortcuts!
     var obs: Obs!
     var customise: CustomiseWindow?
@@ -122,6 +123,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         notes = Notifications(hub: hub)
         pick = Pickers(hub: hub)
         media = Media(hub: hub)
+        audio = AppAudio(hub: hub)
         pick.apps = apps
         obs = Obs(hub: hub)
         obs.onState = { [unowned self] in self.customise?.obsChanged() }
@@ -223,6 +225,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             case "/api/act/pick": pick.act(n)
             case "/api/act/media": media.act(n)
             case "/api/act/obs": if n == 9 || !macLocked() { obs.act(n) } else { log("obs: refused, the Mac is locked") }
+            case "/api/act/audio": if n == 9 || !macLocked() { audio.act(n, key: r.q("k")) } else { log("app audio: refused, the Mac is locked") }
             default: c.fail(404, "no such thing"); return
             }
             c.ok(); return

@@ -264,6 +264,7 @@
       <div class="row"><label for="mPlaying">What is playing<small>The song and the app</small></label><div class="sw"><input type="checkbox" id="mPlaying"><span></span></div></div>
       <div class="row"><label for="mVolume">Volume</label><div class="sw"><input type="checkbox" id="mVolume"><span></span></div></div>
       <div class="row"><label for="mOutput">Speaker or headphones in use</label><div class="sw"><input type="checkbox" id="mOutput"><span></span></div></div>
+      <div class="row" data-feat="appAudio"><label for="mApps">Apps with sound<small id="mAppsN">A tab for each app that plays, browser tabs included, with its own controls</small></label><div class="sw"><input type="checkbox" id="mApps"><span></span></div></div>
     </div>
   </section>
 
@@ -557,7 +558,7 @@
     $('pins').innerHTML = A.pins.length ? A.pins.map((k, i) => '<div><span>' + esc(appName(k)) + '</span><span class="btns">' + (i ? '<button class="btn" data-pinup="' + i + '" aria-label="Move up">↑</button>' : '') + '<button class="btn" data-unpin="' + i + '">Unpin</button></span></div>').join('')
       : '<div class="muted">No pinned apps.</div>';
     // media
-    $('mPlaying').checked = draft.media.playing; $('mVolume').checked = draft.media.volume; $('mOutput').checked = draft.media.output;
+    $('mPlaying').checked = draft.media.playing; $('mVolume').checked = draft.media.volume; $('mOutput').checked = draft.media.output; $('mApps').checked = draft.media.apps !== false;
     // clipboard
     $('cKeep').value = draft.clipboard.keep; $('cShots').checked = draft.clipboard.screenshots; $('cSize').value = draft.clipboard.size;
     for (const k of KINDS) $('c_' + k).checked = draft.clipboard.kinds.includes(k);
@@ -1067,6 +1068,7 @@
   bind('mPlaying', (x) => draft.media.playing = x.checked);
   bind('mVolume', (x) => draft.media.volume = x.checked);
   bind('mOutput', (x) => draft.media.output = x.checked);
+  bind('mApps', (x) => draft.media.apps = x.checked);
   bind('aWeather', (x) => draft.apps.weather = x.checked);
   $('pins').addEventListener('click', (e) => { const u = e.target.closest('[data-pinup]'); if (u) { const i = +u.dataset.pinup, P = draft.apps.pins; [P[i - 1], P[i]] = [P[i], P[i - 1]]; render(); changed(); return; } const b = e.target.closest('[data-unpin]'); if (!b) return; draft.apps.pins.splice(+b.dataset.unpin, 1); render(); changed(); });
   bind('cKeep', (x) => draft.clipboard.keep = Math.max(5, Math.min(100, +x.value || 20)));
@@ -1227,6 +1229,7 @@
         document.querySelectorAll('.hk').forEach((e) => { e.textContent = KIND; });
         document.querySelectorAll('[data-feat]').forEach((e) => { if (f.has(e.dataset.feat)) return; if (e.tagName === 'OPTION') e.remove(); else e.style.display = 'none'; }); // rows stay in the page: the code still sets them
         if (KIND === 'PC') { $('kCmd').placeholder = 'start msedge'; $('kCmdNote').textContent = 'Runs with cmd.exe in your home folder.'; }
+        else $('mAppsN').textContent = 'A tab for each app that plays. Music and Spotify: everything. Browser tabs: play, pause, volume and mute, once the browser allows JavaScript from Apple Events. Other apps: mute (macOS 14.2 and newer)';
       } catch (e) {} // an older host without "host": it is a Mac with everything
       ICONS = JSON.parse(await call('icons'));
       saved = JSON.parse(await call('getConfig'));

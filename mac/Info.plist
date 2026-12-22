@@ -18,6 +18,8 @@
 	<key>NSSupportsAutomaticTermination</key><false/>
 	<key>NSSupportsSuddenTermination</key><true/>
 	<key>NSLocalNetworkUsageDescription</key><string>MyDock uses your network to talk to your phone over Wi‑Fi, when you switch that on in Customise.</string>
+	<key>NSAppleEventsUsageDescription</key><string>MyDock shows what plays in Music, Spotify and your browser tabs on the phone, and plays, pauses or sets their volume when you ask it to there.</string>
+	<key>NSAudioCaptureUsageDescription</key><string>MyDock mutes an app when you ask it to on the phone. It never records or keeps any sound.</string>
 	<key>NSBonjourServices</key><array><string>_mydock._tcp</string></array>
 	<key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
 	<key>NSHumanReadableCopyright</key><string>MyDock — your phone as a Mac dock</string>
