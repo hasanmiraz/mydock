@@ -197,6 +197,7 @@ public sealed class App
                 case "/api/act/media": Pf.Act("media", n); break;
                 case "/api/act/obs":
                     if (n == 9 || !Pf.Locked) Obs.Act(n); else Log.W($"obs: refused, the {Pf.Kind} is locked");
+                    break;
                 case "/api/act/audio":
                     if (n == 9 || !Pf.Locked) Audio?.Act(n, r.Q("k")); else Log.W($"app audio: refused, the {Pf.Kind} is locked");
                     break;
