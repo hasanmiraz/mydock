@@ -282,6 +282,7 @@
     const p = press = { k, x: e.clientX, y: e.clientY, id: e.pointerId, held: false, t: 0 };
     presses.set(p.id, p);
     k.classList.add('down');
+    if (!k.dataset.h) buzz(12); // felt as the finger lands, as on a keyboard (a key that holds buzzes below)
     if (k.dataset.h) { // its keys stay down until the finger lifts
       p.holding = true; buzz(12); mydock.hold(k.dataset.id, true);
       p.again = setInterval(() => mydock.hold(k.dataset.id, true), HOLD_AGAIN_MS);
@@ -291,8 +292,8 @@
       p.t = setTimeout(() => {
         if (!presses.has(p.id)) return;
         p.held = true; buzz(8);
-        const go = () => mydock.run(k.dataset.id);
-        go(); p.again = setInterval(go, REPEAT_MS);
+        const go = () => { buzz(6); mydock.run(k.dataset.id); }; // a light tick each time it goes
+        mydock.run(k.dataset.id); p.again = setInterval(go, REPEAT_MS);
       }, REPEAT_AFTER_MS);
       return;
     }
@@ -311,7 +312,6 @@
     p.k.classList.remove('down');
     if (p.holding) { mydock.hold(p.k.dataset.id, false); return; }
     if (ok && !p.held) {
-      buzz(12);
       p.k.classList.remove('ran'); void p.k.offsetWidth; p.k.classList.add('ran');
       const t = p.k.dataset.t;
       // a key can also move to another page or work the player: nothing for the Mac's own key runner

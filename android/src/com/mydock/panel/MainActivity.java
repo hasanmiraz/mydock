@@ -984,7 +984,11 @@ public class MainActivity extends Activity {
                 Vibrator v = Build.VERSION.SDK_INT >= 31
                         ? ((VibratorManager) getSystemService(VIBRATOR_MANAGER_SERVICE)).getDefaultVibrator()
                         : (Vibrator) getSystemService(VIBRATOR_SERVICE);
-                if (v != null && v.hasVibrator()) v.vibrate(VibrationEffect.createOneShot(Math.max(1, Math.min(ms, 200)), VibrationEffect.DEFAULT_AMPLITUDE));
+                if (v == null || !v.hasVibrator()) return;
+                // a key: the crisp click of the phone's own keyboard (a tick when it repeats); longer ones as asked
+                if (ms <= 8) v.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK));
+                else if (ms <= 15) v.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK));
+                else v.vibrate(VibrationEffect.createOneShot(Math.min(ms, 200), VibrationEffect.DEFAULT_AMPLITUDE));
             } catch (Exception e) { }
         }
 
