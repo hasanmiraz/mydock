@@ -83,6 +83,18 @@ See what OBS Studio is recording on the phone, and control it: handy with one sc
 - MyDock connects to OBS on this computer only, and only while a page has an OBS tile or key. "Phones can control OBS" off: they
   only watch. The password is kept in `obs.json` in the data folder, never sent to the phone.
 
+## Keyboard keys
+
+A key can press keys on the computer: a shortcut (`mod+shift+p`), several one after another (`cmd+k cmd+s`), with waits
+(`ctrl+a 200ms delete`). `mod` is Cmd on a Mac and Ctrl on a PC, so one key works on both. In Customise, pick "Presses keys" and
+write them or press Record and type them. A key can also **hold**: its keys stay down while your finger is on it (push to talk).
+
+- Each key can show its icon, its name, the keys it presses, or any mix; be rounded, square, round, a keycap or a hexagon; and be
+  filled with its colour.
+- **Free placement** (a page of your own → Free placement): put each tile exactly where you want it on a grid of up to 24 × 16,
+  drag tiles to move them, pull a corner to resize. Pages → New page → Keyboard starts one with common shortcuts.
+- Mac: needs Accessibility (as the media keys do). Windows: a window that runs as administrator does not get the keys.
+
 ## Windows
 
 The same panel for a Windows PC (Windows 10 1809 or later, Windows 11; Arm or x64): Shortcuts, Running apps, Clipboard and

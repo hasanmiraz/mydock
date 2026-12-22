@@ -25,6 +25,9 @@ public interface IPlatform
     /// the first phone page opened (nothing was open)
     void PageOpened();
     void RunKey(JsonObject key);
+    /// a "keys" key that holds: pressed (down) or let go on the phone; letting go of every held key when no phone page is left
+    void HoldKey(string id, string keys, bool down);
+    void ReleaseKeys();
     /// apps, clip, pick, media: false = no such thing
     bool Act(string kind, int n);
     /// a Shortcuts key's icon (b = app id, a = app name, p = path or URL): a PNG file, made once
@@ -113,6 +116,7 @@ public sealed class App
             int was = Phones;
             Phones = n;
             if (n > 0 && was == 0) Pf.PageOpened();
+            if (n == 0) Pf.ReleaseKeys(); // no phone page left to let go of a held key
             Pf.PhonesChanged();
         };
         Config.OnChange = () =>
@@ -182,7 +186,7 @@ public sealed class App
             int n = r.Qi("n") ?? 0;
             switch (p)
             {
-                case "/api/press": RunKey(r.Q("k") ?? ""); break;
+                case "/api/press": RunKey(r.Q("k") ?? "", r.Q("d") is string dn ? dn == "1" : null); break;
                 case "/api/act/apps": Pf.Act("apps", n); break;
                 case "/api/act/clip": Pf.Act("clip", n); break;
                 case "/api/act/pick": Pf.Act("pick", n); break;
@@ -226,11 +230,14 @@ public sealed class App
         else c.Fail(404, "not found");
     }
 
-    void RunKey(string id)
+    /// down: null = a tap; true / false = a "keys" key that holds, pressed or let go on the phone
+    void RunKey(string id, bool? down = null)
     {
-        if (Config.Key(id) is not JsonObject k || J.S(J.Obj(k["action"])?["type"]) == null) { Log.W($"shortcut {id}: not found"); return; }
+        if (down == false) { Pf.HoldKey(id, "", false); return; } // letting go is always allowed
+        if (Config.Key(id) is not JsonObject k || J.Obj(k["action"]) is not JsonObject a || J.S(a["type"]) is not string t) { Log.W($"shortcut {id}: not found"); return; }
         if (Pf.Locked) { Log.W($"shortcut {id}: refused, the {Pf.Kind} is locked"); return; }
-        if (J.S(J.Obj(k["action"])?["type"]) == "obs") { Obs.RunKey(J.Obj(k["action"])!); return; } // the same on every computer
+        if (down == true) { if (t == "keys" && J.B(a["hold"]) == true && J.S(a["keys"]) is string b) Pf.HoldKey(id, b, true); return; }
+        if (t == "obs") { Obs.RunKey(a); return; } // the same on every computer
         Pf.RunKey(k);
     }
 

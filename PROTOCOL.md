@@ -103,7 +103,7 @@ Everything below needs auth (§3), else `401 not allowed`:
 |---|---|---|
 | `/api/live` | GET | The event stream (§5). |
 | `/api/ok` | any | `{"ok":true}`: lets a phone check its key or cookie. |
-| `/api/press?k=<key id>` | POST | Runs a Shortcuts key (§7). Always `{"ok":true}`. |
+| `/api/press?k=<key id>` | POST | Runs a Shortcuts key (§7). Always `{"ok":true}`. With `&d=1` / `&d=0`: a `keys` key that holds is pressed / let go. |
 | `/api/act/apps?n=<int>` | POST | Running apps action (§7). |
 | `/api/act/clip?n=<int>` | POST | Clipboard action. |
 | `/api/act/pick?n=<int>` | POST | Chrome / VS Code picker action. |
@@ -311,6 +311,15 @@ Running apps actions (except pin) and clipboard *paste* are refused (logged).
   stop), `replay` (save the replay buffer), `scene` (switch to the scene named `action.target`), `mute` (mute or unmute the input named
   `action.target`). Not when `control` is off. On the phone, a `record` or `stream` key that is on needs a one-second hold, and an
   OBS key shows a dot while what it does is on (recording, paused, streaming, its scene showing, its input muted).
+- `keys`: presses `action.keys` (§8) as a keyboard would: per chord the modifiers go down in order, the key down and up, the
+  modifiers up in reverse, about 3 ms apart; waits as written. A letter, digit or sign is the key that types it on the keyboard
+  layout in use (Mac: the current layout; Windows: the layout of the window in front), else its place on a US keyboard; the rest by
+  their key codes. `mod` is Cmd on the Mac and Ctrl on Windows; `cmd` is Cmd on the Mac and the Windows key on Windows. Mac: needs
+  Accessibility. Windows: a window that runs as administrator does not get the keys (Windows' rule).
+  With `action.hold` the phone sends `d=1` when the key is pressed and `d=0` when it is let go (or the finger slides off, or the page
+  is hidden); the down is sent only after the up before it has gone. Down presses the chord's keys and keeps them down; up lets them
+  go. A held key is let go anyway after 30 s, and every held key when the last phone page goes away. Letting go is never refused;
+  pressing is refused while the computer is locked.
 
 **apps** — `n = (pid * 100 + slot) * 10 + action`; `slot` 0 = the whole app. `n = 9`: the page is on screen (keeps the list,
 stats and weather running for 25 s; the page repeats it every 8 s).
@@ -399,17 +408,38 @@ so what is stored and sent always has this shape (keys sorted when sent):
   page.
 - `shortcuts.columns`: 1–8 (default 4). `keys`: at most 48. `id`: unique over `shortcuts.keys` **and** every custom page's
   tiles, since a key is run by its id alone; empty or repeated → `k` + a new random hash. Shortcuts are cleaned before the pages,
-  so their ids stay. A key needs `action.type` ∈ `app open command chrome vscode page media obs`. `action` keeps only the string
+  so their ids stay. A key needs `action.type` ∈ `app open command chrome vscode page media obs keys`. `action` keeps only the string
   fields `app`, `bundle`, `path`, `command` (non‑empty, cut to 2000), plus `page` / `media` for those two types, and `obs` / `target` for `obs`. `app` needs
   `app` or `bundle`; `open` needs `path`; `command` needs `command`; `page` needs `page` (an id; whether that page exists is not
   checked), else the key is dropped. `media` ∈ `play next prev up down mute` (default `play`). `obs` ∈ `record pause chapter stream
-  replay scene mute` (default `record`); `scene` and `mute` need `target` (non-empty, cut to 200), else the key is dropped. `color` must match
+  replay scene mute` (default `record`); `scene` and `mute` need `target` (non-empty, cut to 200), else the key is dropped. `keys` needs `keys`, a binding
+  (below), kept in its canonical form; else the key is dropped. `hold: true` is kept only when the binding is one chord.
+  A key may also have `show`: those of `icon label keys` that were given, in that order (an empty list, or none of them: not kept;
+  absent: the icon, and the name when `look.names`); `shape` ∈ `square round cap hex` (absent: rounded); `fill: true` (drawn in
+  its `color`, with ink that reads on it). `color` must match
   `^#[0-9a-fA-F]{6}$` (else `#7f8ea3`). `label` cut to 40, `icon` cut to 40 (default `square`). `symbol: true` (show the
   symbol instead of the app's icon) only when true.
+- **Bindings** (`action.keys`): steps separated by spaces (tab and line breaks count too), at most 16, at least one a chord. A step
+  is a wait, `<1–4 digits>ms` (1–5000), or a chord: parts joined by `+`, each a modifier (`mod ctrl alt shift cmd`, each once) or
+  the one key (`a`–`z`, `0`–`9`, `f1`–`f20`, `enter tab space esc backspace delete home end pageup pagedown up down left right insert`,
+  `` - = [ ] \ ; ' , . / ` ``). Case does not count. Aliases: `control`→`ctrl`, `option`/`opt`→`alt`, `command`/`meta`/`win`/`super`→`cmd`,
+  `return`→`enter`, `escape`→`esc`, `del`→`delete`, `pgup`/`pgdn`, `ins`, `arrowup`… and `minus equal(s) comma period dot slash
+  backslash semicolon quote apostrophe bracketleft bracketright backquote grave backtick` for the signs. Canonical form: lower case,
+  modifiers in the order `mod ctrl alt shift cmd` then the key, one space between steps (`Command+Shift+P` → `shift+cmd+p`).
+  Mac: `KeyBinding` in `mac/Sources/Keys.swift`; Windows: `windows/src/Core/KeyBinding.cs`; Customise checks the same rules.
 - `tiles`: `type` ∈ `key clock weather stat media volume clipboard apps note space obs obs-rec obs-scenes obs-audio` (others are dropped), `w` 1–`columns` (1),
-  `h` 1–6 (1), `id` as above. A `key` tile has the fields and rules of a Shortcuts key. The others have `color`
+  `h` 1–6 (1), `id` as above. On a page with `free: true` (free placement, kept only when true) `columns` is 1–24 (4) and `rows`
+  1–16 (3), and each tile also has its place: `x` 0–`columns`−1 (0), `y` 0–`rows`−1 (0), then `w` 1–`columns`−`x` and `h`
+  1–`rows`−`y` (1). Overlaps are not checked here (Customise does not make them); the phone draws the page exactly as placed, on an
+  upright screen too. A `key` tile has the fields and rules of a Shortcuts key. The others have `color`
   only when a valid one was given (without it the phone page uses the accent); `stat` has `stat` ∈ `cpu gpu mem net` (`cpu`);
   `note` has `text` (cut to 500) and `size`, only when `small` or `large`.
+- `tablet` (optional, kept only when an object): the page on a tablet, which the phone page takes to be a screen 600 or more CSS px across
+  its narrow side. `columns` 1–24 on a free page, else 1–12 (the page's own), `rows` 1–16, else 1–8 (the page's own). On a free page also `at`: each tile's place there
+  by its `id`, `[x, y, w, h]` with the same bounds as above against the tablet's columns and rows; places of tiles not on the page
+  are dropped. A tile without one gets the first room, row by row (its size, else one cell; none left: not shown on the tablet). A
+  page without `tablet` is drawn on a tablet as on a phone, except that a page that flows gets half as many columns and rows again
+  (up to 12 and 8), so its tiles stay about their size. Customise edits it with the page's Phone / Tablet switch.
 - `look.accent`: the accent of the phone's pages and of the Customise window, by the same colour rule (else `#f2ede4`).
   `look.names` (false): keys show their names under their icons. A key shows its app's own icon, or its symbol in the
   accent; its `color` is kept but not drawn.

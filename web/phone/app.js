@@ -5,6 +5,8 @@
   const UI = '__UI__';
   const ICONS = /*ICONS*/null;
   const PREVIEW = /[?&]preview=1/.test(location.search);
+  // a tablet (600 or more across, the narrow way): a page's tablet layout, more rows and columns. The preview is told which it shows
+  let TABLET = !PREVIEW && Math.min(screen.width, screen.height) >= 600;
   const NATIVE = !PREVIEW && window.MyDockNative ? window.MyDockNative : null;
 
   // ---------- the bridge the pages use: mydock.on('push', cb) and mydock.act(kind, n) ----------
@@ -17,6 +19,7 @@
     queueMicrotask(() => { emitQ = false; for (const f of subs) { try { f(push); } catch (e) { console.error(e); } } });
   }
   const asked = {};          // what the visible page keeps asking for (n = 9), and when it last did
+  let holdQ = Promise.resolve();
   const post = (u) => fetch(u, { method: 'POST', keepalive: true }).catch(() => {});
   window.mydock = {
     on(ev, cb) {
@@ -26,12 +29,16 @@
     // in the Customise preview, only "the page is on screen" and list refreshes go to the Mac
     act(kind, n) { if (PREVIEW && !(n === 9 || (kind === 'pick' && (n === 3 || n === 4)))) return; if (n === 9) asked[kind] = Date.now(); post('/api/act/' + kind + '?n=' + (n | 0)); },
     run(id) { if (!PREVIEW) post('/api/press?k=' + encodeURIComponent(id)); },
+    // a key that holds: down and up in order (an up must never overtake its down)
+    hold(id, down) { if (!PREVIEW) holdQ = holdQ.then(() => fetch('/api/press?k=' + encodeURIComponent(id) + '&d=' + (down ? 1 : 0), { method: 'POST', keepalive: true }).catch(() => {})); },
     ui: {},                // drawing helpers the pages share
     preview: PREVIEW,
+    tablet: () => TABLET,
     buzz: (ms) => buzz(ms),
     icon: (name, cls) => icon(name, cls),
     anyIcon: (seed) => anyIcon(seed),
     keyHtml: (k, style, cls) => keyHtml(k, style, cls),
+    keysHtml: (b) => keysHtml(b),
     tint: (hex) => tint(hex),
     // the Mac's lock cover or the rest clock is over every page: nothing under it needs drawing
     covered() { return resting || (!!lockEl && !lockEl.hidden); },
@@ -199,12 +206,38 @@
   function keyHtml(k, style, cls) {
     const a = k.action || {}, t = a.type, hold = t === 'chrome' || t === 'vscode', src = keyImg(k), b = keyBundle(k);
     const sym = k.icon && k.icon !== 'square' && ICONS && ICONS[k.icon] ? k.icon : anyIcon(k.label || k.id);
-    return '<div class="key' + (src ? ' img' : '') + (cls ? ' ' + cls : '') + '" data-id="' + esc(k.id) + '" data-t="' + esc(t) + '"' + (b ? ' data-b="' + esc(b) + '"' : '') +
-      (a.page ? ' data-go="' + esc(a.page) + '"' : '') + (a.media ? ' data-m="' + esc(a.media) + '"' : '') +
-      (a.obs ? ' data-o="' + esc(a.obs) + '"' + (a.target ? ' data-tg="' + esc(a.target) + '"' : '') : '') + ' role="button" aria-label="' + esc(k.label) + '"' + (style ? ' style="' + style + '"' : '') + '><div class="k-in"><span class="k-pic">' +
-      (src ? '<img class="k-app" alt="" decoding="async" draggable="false" src="' + esc(src) + '">' : '') + icon(sym, SOLID.has(sym) ? 'k-icon fl' : 'k-icon') + '</span>' +
-      (k.label ? '<span class="k-label">' + esc(k.label) + '</span>' : '') + '</div>' + (hold ? '<i class="k-hold"></i>' : '') + (b ? '<i class="k-on"></i>' : '') +
+    // what it shows, when the person chose: its icon, its name, the keys it presses (else the icon, and the name with look.names)
+    const show = Array.isArray(k.show) && k.show.length ? k.show : null, on = (x) => !show || show.includes(x);
+    const look = (show ? ' sh' + show.map((x) => ' sh-' + x).join('') : '') + (k.shape ? ' s-' + k.shape : '') + (k.fill ? ' fill' : '');
+    if (k.fill) { const c = tint(k.color); style = (style ? style + ';' : '') + '--kc:' + c.c + ';--kci:' + c.ink; }
+    const keys = a.keys && show && show.includes('keys') ? '<span class="k-keys">' + keysHtml(a.keys) + '</span>' : '';
+    return '<div class="key' + (src ? ' img' : '') + look + (cls ? ' ' + cls : '') + '" data-id="' + esc(k.id) + '" data-t="' + esc(t) + '"' + (b ? ' data-b="' + esc(b) + '"' : '') +
+      (a.page ? ' data-go="' + esc(a.page) + '"' : '') + (a.media ? ' data-m="' + esc(a.media) + '"' : '') + (a.hold ? ' data-h="1"' : t === 'keys' && REPEATS.test(String(a.keys || '').trim()) ? ' data-r="1"' : '') +
+      (a.obs ? ' data-o="' + esc(a.obs) + '"' + (a.target ? ' data-tg="' + esc(a.target) + '"' : '') : '') +
+      ' role="button" aria-label="' + esc(k.label || a.keys) + '"' + (style ? ' style="' + style + '"' : '') + '><div class="k-in">' +
+      (on('icon') ? '<span class="k-pic">' + (src ? '<img class="k-app" alt="" decoding="async" draggable="false" src="' + esc(src) + '">' : '') + icon(sym, SOLID.has(sym) ? 'k-icon fl' : 'k-icon') + '</span>' : '') +
+      (k.label && on('label') ? '<span class="k-label">' + esc(k.label) + '</span>' : '') + keys + '</div>' + (hold ? '<i class="k-hold"></i>' : '') + (b ? '<i class="k-on"></i>' : '') +
       (t === 'obs' ? '<i class="k-live"></i><i class="k-fill"></i><span class="k-hint">Hold to stop</span>' : '') + '</div>';
+  }
+  // a binding as this computer writes it: ⌘⇧P on a Mac, Ctrl+Shift+P on a PC; one cap per chord, waits left out
+  const MAC = '__KIND__' === 'Mac';
+  const KEYNAME = MAC ? { mod: '⌘', cmd: '⌘', ctrl: '⌃', alt: '⌥', shift: '⇧', enter: '↩', tab: '⇥', space: 'Space', esc: 'esc', backspace: '⌫', delete: '⌦',
+      home: '↖', end: '↘', pageup: '⇞', pagedown: '⇟', up: '↑', down: '↓', left: '←', right: '→', insert: 'Ins' }
+    : { mod: 'Ctrl', ctrl: 'Ctrl', alt: 'Alt', shift: 'Shift', cmd: 'Win', enter: 'Enter', tab: 'Tab', space: 'Space', esc: 'Esc', backspace: 'Backspace', delete: 'Del',
+      home: 'Home', end: 'End', pageup: 'PgUp', pagedown: 'PgDn', up: '↑', down: '↓', left: '←', right: '→', insert: 'Ins' };
+  const ARROW = { up: 'arrow-up', down: 'arrow-down', left: 'arrow-left', right: 'arrow-right' };
+  // keys that go again while held, as on a keyboard; not a shortcut (a long press must not close ten tabs)
+  const REPEATS = /^((ctrl|alt|shift|cmd|mod)\+)*(up|down|left|right|pageup|pagedown|backspace|delete)$/;
+  const ORDER = MAC ? ['ctrl', 'alt', 'shift', 'cmd', 'mod'] : ['mod', 'ctrl', 'alt', 'shift', 'cmd']; // the order each one's menus write them in
+  function keysHtml(binding) {
+    return String(binding).split(' ').filter((s) => !/^\d+ms$/.test(s)).map((s) => {
+      const p = s.split('+'), key = /^(mod|ctrl|alt|shift|cmd)$/.test(p[p.length - 1]) ? null : p.pop();
+      const mods = ORDER.filter((m) => p.includes(m)).map((m) => KEYNAME[m]);
+      if (!mods.length && ARROW[key]) return '<kbd class="ar">' + icon(ARROW[key]) + '</kbd>'; // an arrow alone: drawn, the ↑ of a font is tiny
+      const kn = key == null ? [] : [KEYNAME[key] || key.toUpperCase()];
+      // a long chord breaks after a +, in lines of even length: Ctrl+ / Shift+Z, not Ctrl+Sh…
+      return '<kbd>' + [...new Set(mods)].concat(kn).map(esc).join(MAC ? '' : '+<wbr>') + '</kbd>';
+    }).join('');
   }
   function keyGrid() {
     if (!keysEl) return;
@@ -263,32 +296,53 @@
   const obsHold = (el) => (el.dataset.o === 'record' || el.dataset.o === 'stream') && obsOn(el);
 
   const HOLD_MS = 500, MOVE_PX = 12;
-  let press = null;
+  // one press per finger, so a key that holds (Shift, push to talk) works with other keys at the same time
+  const presses = new Map();
+  let press = null; // a finger on a key, for what only asks whether one is down
+  const REPEAT_AFTER_MS = 400, REPEAT_MS = 75;
+  const HOLD_AGAIN_MS = 10000; // a key held longer tells the computer it still is, before its 30 s safety lets go
   function keyDown(e) {
     const k = e.target.closest('.key');
-    if (!k || press) return;
-    press = { k, x: e.clientX, y: e.clientY, id: e.pointerId, held: false, t: 0 };
+    if (!k || presses.has(e.pointerId) || [...presses.values()].some((q) => q.k === k)) return;
+    const p = press = { k, x: e.clientX, y: e.clientY, id: e.pointerId, held: false, t: 0 };
+    presses.set(p.id, p);
     k.classList.add('down');
+    if (!k.dataset.h) buzz(12); // felt as the finger lands, as on a keyboard (a key that holds buzzes below)
+    if (k.dataset.h) { // its keys stay down until the finger lifts
+      p.holding = true; buzz(12); mydock.hold(k.dataset.id, true);
+      p.again = setInterval(() => mydock.hold(k.dataset.id, true), HOLD_AGAIN_MS);
+      return;
+    }
+    if (k.dataset.r) { // held: again and again, after a moment
+      p.t = setTimeout(() => {
+        if (!presses.has(p.id)) return;
+        p.held = true; buzz(8);
+        const go = () => { buzz(6); mydock.run(k.dataset.id); }; // a light tick each time it goes
+        mydock.run(k.dataset.id); p.again = setInterval(go, REPEAT_MS);
+      }, REPEAT_AFTER_MS);
+      return;
+    }
     const t = k.dataset.t;
-    if (t === 'chrome' || t === 'vscode') press.t = setTimeout(() => { if (!press) return; press.held = true; k.classList.remove('down'); buzz(25); openPicker(t); }, HOLD_MS);
-    if (t === 'obs' && obsHold(k)) {
-      press.stop = true;
+    if (t === 'chrome' || t === 'vscode') p.t = setTimeout(() => { if (!presses.has(p.id)) return; p.held = true; k.classList.remove('down'); buzz(25); openPicker(t); }, HOLD_MS);
+    if (t === 'obs' && obsHold(k)) { // stopping takes a hold: the key fills, then it goes
+      p.stop = true;
       k.classList.add('filling');
-      press.t = setTimeout(() => { if (!press || press.k !== k) return; press.held = true; k.classList.remove('down', 'filling'); buzz(30); mydock.run(k.dataset.id); }, 1000);
+      p.t = setTimeout(() => { if (!presses.has(p.id)) return; p.held = true; k.classList.remove('down', 'filling'); buzz(30); mydock.run(k.dataset.id); }, 1000);
     }
   }
   function keyMove(e) {
-    if (press && e.pointerId === press.id && Math.hypot(e.clientX - press.x, e.clientY - press.y) > MOVE_PX) keyEnd(false);
+    const p = presses.get(e.pointerId);
+    if (p && !p.holding && Math.hypot(e.clientX - p.x, e.clientY - p.y) > MOVE_PX) keyEnd(p, false); // a held key stays held when the finger drifts
   }
-  function keyEnd(ok) {
-    if (!press) return;
-    const p = press;
-    press = null;
-    clearTimeout(p.t);
+  function keyEnd(p, ok) {
+    if (!p || presses.get(p.id) !== p) return;
+    presses.delete(p.id);
+    press = presses.size ? [...presses.values()].pop() : null;
+    clearTimeout(p.t); clearInterval(p.again);
     p.k.classList.remove('down', 'filling');
+    if (p.holding) { mydock.hold(p.k.dataset.id, false); return; }
     if (ok && p.stop && !p.held) { p.k.classList.add('hinted'); clearTimeout(p.k._hn); p.k._hn = setTimeout(() => p.k.classList.remove('hinted'), 1400); return; }
     if (ok && !p.held) {
-      buzz(12);
       p.k.classList.remove('ran'); void p.k.offsetWidth; p.k.classList.add('ran');
       const t = p.k.dataset.t;
       // a key can also move to another page or work the player: nothing for the Mac's own key runner
@@ -299,11 +353,13 @@
   }
 
   const MEDIA_ACT = { play: 1, next: 2, prev: 3, up: 4, down: 5, mute: 6 };
+  // the page went away under a finger: let go of what it holds
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') for (const p of [...presses.values()]) keyEnd(p, false); });
   function wireKeys(el) {
     el.addEventListener('pointerdown', keyDown);
     el.addEventListener('pointermove', keyMove, { passive: true });
-    el.addEventListener('pointerup', (e) => { if (press && e.pointerId === press.id) keyEnd(true); });
-    el.addEventListener('pointercancel', (e) => { if (press && e.pointerId === press.id) keyEnd(false); });
+    el.addEventListener('pointerup', (e) => keyEnd(presses.get(e.pointerId), true));
+    el.addEventListener('pointercancel', (e) => keyEnd(presses.get(e.pointerId), false));
     el.addEventListener('animationend', (e) => { if (e.animationName === 'ran') e.target.classList.remove('ran'); });
     el.addEventListener('contextmenu', (e) => e.preventDefault());
     el.addEventListener('error', (e) => { const k = e.target.closest && e.target.closest('.key'); if (k) k.classList.remove('img'); }, true); // no icon: the symbol
@@ -698,7 +754,7 @@
       let restT = 0;
       window.addEventListener('message', (e) => {
         if (e.origin !== location.origin || !e.data) return;
-        if (e.data.t === 'config') applyConfig(e.data.config);
+        if (e.data.t === 'config') { if ('tablet' in e.data) TABLET = !!e.data.tablet; applyConfig(e.data.config); }
         if (e.data.t === 'page') goTo(e.data.id, false);
         if (e.data.t === 'rest') { clearTimeout(restT); clock.start(true); restT = setTimeout(() => clock.stop(), 32000); }
       });

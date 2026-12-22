@@ -10,7 +10,8 @@ final class Config {
     let file = supportDir + "/config.json"
 
     static let pageIds = ["shortcuts", "apps", "clipboard", "media"]
-    static let actionTypes: Set<String> = ["app", "open", "command", "chrome", "vscode", "page", "media", "obs"]
+    static let actionTypes: Set<String> = ["app", "open", "command", "chrome", "vscode", "page", "media", "obs", "keys"]
+    static let shows = ["icon", "label", "keys"], shapes = ["square", "round", "cap", "hex"]
     static let tileTypes: Set<String> = ["key", "clock", "weather", "stat", "media", "volume", "clipboard", "apps", "note", "space",
                                           "obs", "obs-rec", "obs-scenes", "obs-audio"]
     static let obsDoes = ["record", "pause", "chapter", "stream", "replay", "scene", "mute"]
@@ -69,13 +70,32 @@ final class Config {
     // ---------- cleaning: whatever comes in, what is kept has the right shape ----------
     private static func cleanId(_ v: Any?) -> String { String(((v as? String) ?? "").lowercased().filter { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }.prefix(40)) }
     private static func num(_ v: Any?, _ lo: Int, _ hi: Int, _ dflt: Int) -> Int { max(lo, min(hi, (v as? Int) ?? dflt)) }
+    /// A page's layout on a tablet (PROTOCOL.md): more columns and rows than on the phone, and for a free page each tile's place
+    /// there, by its id: [x, y, w, h]. A tile without one is placed by the phone. Nil when there is none.
+    private static func cleanTablet(_ v: Any?, tiles: [[String: Any]], free: Bool, columns: Int, rows: Int) -> [String: Any]? {
+        guard let tb = v as? [String: Any] else { return nil }
+        let tc = num(tb["columns"], 1, free ? 24 : 12, columns), tr = num(tb["rows"], 1, free ? 16 : 8, rows)
+        var o: [String: Any] = ["columns": tc, "rows": tr]
+        guard free else { return o }
+        var at: [String: Any] = [:]
+        if let was = tb["at"] as? [String: Any] {
+            for t in tiles {
+                guard let id = t["id"] as? String, let a = was[id] as? [Any], a.count == 4 else { continue }
+                let x = num(a[0], 0, tc - 1, 0), y = num(a[1], 0, tr - 1, 0)
+                at[id] = [x, y, num(a[2], 1, tc - x, 1), num(a[3], 1, tr - y, 1)]
+            }
+        }
+        o["at"] = at
+        return o
+    }
     private static func one(_ v: Any?, _ of: [String], _ dflt: String) -> String { (v as? String).flatMap { of.contains($0) ? $0 : nil } ?? dflt }
     /// the known values that were given, in the usual order; all of them when nothing was given
     private static func some(_ v: Any?, _ of: [String]) -> [String] { (v as? [String]).map { g in of.filter { g.contains($0) } } ?? of }
     private static func cleanColor(_ v: Any?) -> String? { (v as? String).flatMap { $0.range(of: "^#[0-9a-fA-F]{6}$", options: .regularExpression) != nil ? $0 : nil } }
 
-    /// Keys (the Shortcuts page) or tiles (the person's own pages: keys too, and live widgets, each with a size).
-    private static func cleanTiles(_ v: Any?, max most: Int, only: Set<String>, columns: Int, seen: inout Set<String>) -> [[String: Any]] {
+    /// Keys (the Shortcuts page) or tiles (the person's own pages: keys too, and live widgets, each with a size; on a page with
+    /// free placement each also has its place, x and y, and stays inside the page's columns and rows).
+    private static func cleanTiles(_ v: Any?, max most: Int, only: Set<String>, columns: Int, rows: Int = 6, free: Bool = false, seen: inout Set<String>) -> [[String: Any]] {
         var out: [[String: Any]] = []
         let plain = only == ["key"]
         for k in (v as? [[String: Any]]) ?? [] {
@@ -87,6 +107,10 @@ final class Config {
                 t = ["label": String(((k["label"] as? String) ?? "").prefix(40)), "icon": String(((k["icon"] as? String) ?? "square").prefix(40)),
                      "color": cleanColor(k["color"]) ?? "#7f8ea3", "action": act]
                 if k["symbol"] as? Bool == true { t["symbol"] = true } // the symbol instead of the app's icon
+                // what the key shows (absent: its icon, and its name when look.names), its shape, and whether its colour fills it
+                if let sh = k["show"] as? [String] { let s = shows.filter { sh.contains($0) }; if !s.isEmpty { t["show"] = s } }
+                let shape = one(k["shape"], shapes, ""); if !shape.isEmpty { t["shape"] = shape }
+                if k["fill"] as? Bool == true { t["fill"] = true }
             } else {
                 if let c = cleanColor(k["color"]) { t["color"] = c } // without one it follows the accent
                 if type == "stat" { t["stat"] = one(k["stat"], ["cpu", "gpu", "mem", "net"], "cpu") }
@@ -95,7 +119,10 @@ final class Config {
                     let z = one(k["size"], ["small", "large"], ""); if !z.isEmpty { t["size"] = z }
                 }
             }
-            if !plain { t["type"] = type; t["w"] = num(k["w"], 1, columns, 1); t["h"] = num(k["h"], 1, 6, 1) }
+            if !plain && free {
+                let x = num(k["x"], 0, columns - 1, 0), y = num(k["y"], 0, rows - 1, 0)
+                t["type"] = type; t["x"] = x; t["y"] = y; t["w"] = num(k["w"], 1, columns - x, 1); t["h"] = num(k["h"], 1, rows - y, 1)
+            } else if !plain { t["type"] = type; t["w"] = num(k["w"], 1, columns, 1); t["h"] = num(k["h"], 1, 6, 1) }
             var id = cleanId(k["id"])
             if id.isEmpty || seen.contains(id) { id = "k" + shortHash(UUID().uuidString) }
             seen.insert(id)
@@ -122,6 +149,10 @@ final class Config {
                 guard let t = a["target"] as? String, !t.isEmpty else { return nil }
                 act["target"] = String(t.prefix(200))
             }
+        case "keys": // keys pressed on the Mac (Keys.swift); held while the phone's key is held: one chord only
+            guard let keys = KeyBinding.normalise(a["keys"] as? String) else { return nil }
+            act["keys"] = keys
+            if a["hold"] as? Bool == true && !keys.contains(" ") { act["hold"] = true }
         default: break
         }
         return act
@@ -145,9 +176,13 @@ final class Config {
                 own += 1
                 let pid = id.isEmpty || ids.contains(id) ? "p" + shortHash(UUID().uuidString) : id
                 ids.insert(pid)
-                let cols = num(g["columns"], 1, 8, 4)
-                pages.append(["id": pid, "title": name.isEmpty ? "My page" : name, "enabled": on, "custom": true, "columns": cols, "rows": num(g["rows"], 1, 6, 3),
-                              "tiles": cleanTiles(g["tiles"], max: 48, only: tileTypes, columns: cols, seen: &seen)])
+                let free = g["free"] as? Bool == true // tiles where the person put them, on a finer grid
+                let cols = num(g["columns"], 1, free ? 24 : 8, 4), rows = num(g["rows"], 1, free ? 16 : 6, 3)
+                var pg: [String: Any] = ["id": pid, "title": name.isEmpty ? "My page" : name, "enabled": on, "custom": true, "columns": cols, "rows": rows,
+                                         "tiles": cleanTiles(g["tiles"], max: 48, only: tileTypes, columns: cols, rows: rows, free: free, seen: &seen)]
+                if free { pg["free"] = true }
+                if let tab = cleanTablet(g["tablet"], tiles: pg["tiles"] as? [[String: Any]] ?? [], free: free, columns: cols, rows: rows) { pg["tablet"] = tab }
+                pages.append(pg)
             }
         }
         for id in pageIds where !ids.contains(id) { pages.append(["id": id, "title": titles[id]!, "enabled": true]) }

@@ -60,6 +60,33 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .key.filling .k-fill { width: 100%; transition: width 1s linear; }
 .key .k-hint { position: absolute; inset: 0; display: grid; place-items: center; font-size: clamp(11px, 11cqmin, 15px); font-weight: 600; color: var(--hi); background: var(--s3); opacity: 0; transition: opacity .2s; pointer-events: none; }
 .key.hinted .k-hint { opacity: 1; }
+/* what a key shows, when the person chose (.sh): its icon, its name (.sh-label, whatever look.names says), the keys it presses */
+.key[data-h] { touch-action: none; } /* a key that holds: no page swipe takes the finger away from it */
+.key.sh .k-label { display: none; }
+.key.sh-label .k-label { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; overflow-wrap: anywhere; text-align: center; }
+.key .k-keys { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; max-width: 100%; padding: 0 4px; box-sizing: border-box; overflow: hidden; }
+/* sizes from the key's height: keys in one row have the same text, whatever their width; a long chord wraps (balanced) */
+.key .k-keys kbd { font: 600 clamp(12px, min(17cqh, 24cqw), 19px)/1.15 system-ui, Roboto, "Segoe UI", sans-serif; color: var(--hi); letter-spacing: .02em; text-align: center;
+  max-width: 100%; overflow: hidden; text-wrap: balance; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.key.sh-icon .k-keys kbd, .key.sh-label .k-keys kbd { font-size: clamp(10px, 11cqh, 15px); font-weight: 500; color: var(--mut); }
+.key .k-keys kbd.ar { display: grid; place-items: center; }
+.key .k-keys kbd.ar svg { width: clamp(18px, 30cqh, 38px); height: clamp(18px, 30cqh, 38px); stroke-width: 2.2; }
+.key.sh-icon .k-keys kbd.ar svg, .key.sh-label .k-keys kbd.ar svg { width: clamp(12px, 14cqh, 18px); height: clamp(12px, 14cqh, 18px); }
+.key.sh-label .k-in { padding: 6px 3px; }
+.key.sh-label .k-label { padding: 0 1px; font-size: clamp(11px, min(15cqh, 20cqw), 18px); line-height: 1.2; overflow-wrap: break-word; hyphens: auto; } /* words whole: Reopen / tab */
+.key.sh-label.sh-keys .k-in { flex-direction: column; gap: clamp(2px, 4cqh, 6px); }
+.key.sh-icon.sh-label .k-pic, .key.sh-icon.sh-keys .k-pic { width: clamp(22px, 40cqmin, 90px); height: clamp(22px, 40cqmin, 90px); }
+/* shapes */
+.key.s-square { border-radius: 4px; }
+.key.s-round { border-radius: 999px; }
+.key.s-cap { border-radius: 10px; box-shadow: inset 0 -5px 0 rgba(0,0,0,.38); }
+.key.s-cap.down { box-shadow: inset 0 -2px 0 rgba(0,0,0,.38); }
+.key.s-cap .k-in { bottom: 5px; }
+.key.s-hex { border-radius: 0; clip-path: polygon(22% 0, 78% 0, 100% 50%, 78% 100%, 22% 100%, 0 50%); }
+/* filled with its own colour */
+.key.fill { background: var(--kc); }
+.key.fill.down { background: var(--kc); filter: brightness(.82); }
+.key.fill .k-pic, .key.fill .k-label, .key.fill .k-keys kbd { color: var(--kci); }
 #keys .empty { grid-column: 1 / -1; align-self: center; text-align: center; color: var(--mut); }
 
 /* the Mac is offline */
